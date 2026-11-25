@@ -93,6 +93,8 @@
     $('dir').value = st.dir;
     $('rootBox').hidden = !st.root;
     if (document.activeElement !== $('root')) $('root').value = st.root || '';
+    $('rootHint').textContent = st.rootExists ? 'This folder already exists: files that are already there are marked "exists" below.' : 'Created inside the destination folder';
+    $('rootHint').classList.toggle('warn', !!st.rootExists);
     chips();
     const q = $('filter').value;
     const rows = buildTree(st.items).children.map((c) => node(c, q, '')).filter(Boolean);

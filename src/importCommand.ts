@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { importAuth, localPath, specUrlCandidates } from './importFetch';
-import { renamedRoot, rootName, type ImportPlan, type ImportFile } from './importCommon';
+import { renamedRoot, rootName, uniqueName, type ImportPlan, type ImportFile } from './importCommon';
 import { describe, runInWorker } from './importBuild';
 import { fromJetBrainsEnv } from './jetbrainsEnv';
 import { applyPlan, conflictsOf, importQueue, reportMarkdown, summarize, undoImport, type ApplyResult, type Conflict } from './importer';
@@ -157,9 +157,11 @@ function preview(plan: ImportPlan, initialDir: string): Promise<Choice | undefin
     const finish = (c: Choice | undefined) => { if (settled) return; settled = true; resolve(c); panel.dispose(); };
     const state = async () => {
       const exist = new Set(await conflictsOf(plan, dir));
+      const root = rootName(plan.files) ?? '';
       return {
         items: plan.files.map((f) => ({ path: f.path, warnings: f.warnings, exists: exist.has(f.path), ...(f.info ?? describe(f)) })),
-        name: plan.name, dir, root: rootName(plan.files) ?? '', format: plan.format === 'postman' ? 'Postman' : 'OpenAPI',
+        name: plan.name, dir, root, rootExists: !!root && (await fs.stat(join(dir, root)).then(() => true, () => false)),
+        format: plan.format === 'postman' ? 'Postman' : 'OpenAPI',
       };
     };
     panel.webview.onDidReceiveMessage(async (m: { type: string; selected?: string[]; conflicts?: Record<string, Conflict>; name?: string }) => {
@@ -298,13 +300,55 @@ async function startImport(envs: Environments, refresh: () => void, kindArg?: 'f
     if (names.length) void vscode.window.showInformationMessage(`Imported ${names.length === 1 ? `Environment "${names[0]}"` : `${names.length} Environments`}.`);
   }
   if (!built.plan) return;
-  const choice = await preview(built.plan, dir);
+  const planned = await chooseRoot(built.plan, dir);
+  if (!planned) return;
+  const choice = await preview(planned, dir);
   if (!choice) return;
   try {
-    await showResult(built.plan, choice, await runApply(built.plan, choice, envs, refresh), envs, refresh);
+    await showResult(planned, choice, await runApply(planned, choice, envs, refresh), envs, refresh);
   } catch (e) {
     reportError('import.apply', e, `Import failed: ${errMsg(e)}`);
   }
+}
+
+/** nama subfolder langsung di `dir` */
+const subdirs = async (dir: string): Promise<string[]> =>
+  (await fs.readdir(dir, { withFileTypes: true }).catch(() => [])).filter((e) => e.isDirectory()).map((e) => e.name); // folder tujuan belum ada: tidak ada subfolder
+
+/** folder di tujuan yang pernah diimpor dari sumber yang sama (_source.json) */
+async function importedFrom(dir: string, location: string | undefined): Promise<string[]> {
+  if (!location) return [];
+  const out: string[] = [];
+  for (const name of await subdirs(dir)) {
+    const text = await fs.readFile(join(dir, name, SOURCE_FILE), 'utf8').catch(() => undefined); // tanpa _source.json: bukan hasil import
+    if (text === undefined) continue;
+    try {
+      if (parseSource(text).location === location) out.push(name);
+    } catch (e) {
+      log().error(errorLine(`import.importedFrom ${name}`, e)); // _source.json rusak: dilewati
+    }
+  }
+  return out;
+}
+
+/** sumber ini sudah pernah diimpor: tanya update folder lama atau buat folder baru (nama unik) */
+async function chooseRoot(plan: ImportPlan, dir: string): Promise<ImportPlan | undefined> {
+  const srcFile = plan.files.find((f) => f.path.endsWith(`/${SOURCE_FILE}`));
+  let location: string | undefined;
+  try {
+    location = srcFile ? parseSource(srcFile.content).location : undefined;
+  } catch (e) {
+    log().error(errorLine('import.chooseRoot', e));
+  }
+  const old = await importedFrom(dir, location);
+  const root = rootName(plan.files);
+  if (!old.length || !root) return plan;
+  const pick = await vscode.window.showQuickPick(
+    [...old.map((name) => ({ label: `Update "${name}"`, description: 'Existing files are marked "exists": choose Overwrite or Keep both in the preview', name })),
+      { label: 'Create a new folder', description: `Imports into "${uniqueName(root, await subdirs(dir))}"`, name: '' }],
+    { title: `Already imported from ${location}`, placeHolder: 'Update what is already there, or import into a new folder', ignoreFocusOut: true });
+  if (!pick) return undefined; // Esc = batal import
+  return { ...plan, files: renamedRoot(plan.files, pick.name || uniqueName(root, await subdirs(dir))) };
 }
 
 /** semua .http di folder collection (relatif ke parent folder, dengan nama folder di depan) */

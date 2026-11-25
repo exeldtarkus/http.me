@@ -22,6 +22,13 @@ export function renamedRoot(files: readonly ImportFile[], to: string): ImportFil
   return files.map((f) => ({ ...f, path: `${name}${f.path.slice(from.length)}` }));
 }
 
+/** nama folder yang belum dipakai: "kafka", "kafka 2", … (bandingkan tanpa huruf besar-kecil seperti Windows) */
+export function uniqueName(name: string, taken: readonly string[]): string {
+  const used = new Set(taken.map((t) => t.toLowerCase()));
+  if (!used.has(name.toLowerCase())) return name;
+  for (let i = 2; ; i++) if (!used.has(`${name} ${i}`.toLowerCase())) return `${name} ${i}`;
+}
+
 export type FormatName = 'postman-collection' | 'postman-environment' | 'postman-globals' | 'openapi' | 'swagger' | 'jetbrains-env' | 'curl';
 export type Detected = { format: FormatName; /** isi terparse (kecuali curl) */ data?: Record<string, unknown> };
 
