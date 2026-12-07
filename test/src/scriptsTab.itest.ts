@@ -88,4 +88,37 @@ export const tests: ITests = {
       rmSync(dir, { recursive: true, force: true });
     }
   },
+  async "klik kanan item: Don't use / Use for this request (# @skip-script), Delete file… (baris < ikut dilepas)"() {
+    const dir = join(root(), 'tmp-tab-skip');
+    rmSync(dir, { recursive: true, force: true });
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'pre-request.js'), '// folder\n');
+    writeFileSync(join(dir, 'b.js'), '// b\n');
+    writeFileSync(join(dir, 's.http'), '< ./b.js\nGET http://localhost/x\n');
+    const uri = vscode.Uri.file(join(dir, 's.http'));
+    const doc = await vscode.workspace.openTextDocument(uri);
+    try {
+      const folder = join(dir, 'pre-request.js');
+      await api().scriptsCall(uri, { type: 'scriptSkip', kind: 'pre', path: folder, skip: true });
+      assert.equal(doc.getText(), '# @skip-script ./pre-request.js\n< ./b.js\nGET http://localhost/x\n');
+      let s = await state(uri);
+      assert.deepEqual(s.pre.map((x) => [x.source, !!(x as Item & { skipped?: boolean }).skipped]), [['folder', true], ['line', false], ['own', false]]);
+      await api().scriptsCall(uri, { type: 'scriptSkip', kind: 'pre', path: folder, skip: false });
+      assert.equal(doc.getText(), '< ./b.js\nGET http://localhost/x\n');
+      await api().scriptsCall(uri, { type: 'scriptSkip', kind: 'pre', path: '/etc/passwd', skip: true });
+      assert.equal(doc.getText(), '< ./b.js\nGET http://localhost/x\n', 'path di luar rantai diabaikan');
+
+      await api().scriptsCall(uri, { type: 'scriptDelete', kind: 'pre', path: join(dir, 'b.js'), choice: 'Delete' });
+      assert.equal(existsSync(join(dir, 'b.js')), false);
+      assert.equal(doc.getText(), 'GET http://localhost/x\n');
+      await api().scriptsCall(uri, { type: 'scriptDelete', kind: 'pre', path: folder, choice: 'Delete' });
+      assert.equal(existsSync(folder), false);
+      s = await state(uri);
+      assert.deepEqual(s.pre.map((x) => x.source), ['own']);
+    } finally {
+      await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
 };

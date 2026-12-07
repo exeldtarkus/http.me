@@ -30,7 +30,7 @@ export function mergeRequest(existing: string, incoming: string): string {
     preScripts: mine.preScripts, postScripts: mine.postScripts,
     followRedirects: mine.followRedirects, insecure: mine.insecure, timeoutSec: mine.timeoutSec,
     noCookieJar: mine.noCookieJar, noSendCookies: mine.noSendCookies, noSaveCookies: mine.noSaveCookies,
-    login: mine.login, noScripts: mine.noScripts, noPre: mine.noPre, noPost: mine.noPost,
+    login: mine.login, noScripts: mine.noScripts, noPre: mine.noPre, noPost: mine.noPost, skipScripts: mine.skipScripts,
     vars: mine.vars, auth: next.auth ?? mine.auth,
   });
 }

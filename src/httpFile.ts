@@ -23,6 +23,7 @@ export type ParsedRequest = {
   /** # @operation: operationId asal OpenAPI */ operation: string | undefined;
   /** # @auth …: auth yang bukan header standar (teks mentah setelah @auth) */ auth: string | undefined;
   noScripts: boolean; noPre: boolean; noPost: boolean;
+  /** `# @skip-script ./x.js`: script folder / milik request yang dilewati untuk request ini (path relatif ke .http) */ skipScripts: string[];
   /** `< ./x.js` / `< {% … %}` sebelum baris request (dijalankan di Fase 3c) */ preScripts: string[];
   /** `> ./x.js` / `> {% … %}` setelah body */ postScripts: string[];
   /** `< ./body.json` sebagai body: isi dibaca dari file saat Send */ bodyFile: string | undefined;
@@ -44,7 +45,7 @@ export function bodyTypeOf(contentType: string | undefined, body: string): BodyT
 export const emptyRequest = (): ParsedRequest => ({
   vars: [], title: undefined, name: undefined, preamble: [], method: 'GET', url: '', headers: [], disabledParams: [], body: '', bodyType: 'none',
   followRedirects: true, insecure: false, timeoutSec: undefined,
-  noCookieJar: false, noSendCookies: false, noSaveCookies: false, login: false, operation: undefined, auth: undefined, noScripts: false, noPre: false, noPost: false,
+  noCookieJar: false, noSendCookies: false, noSaveCookies: false, login: false, operation: undefined, auth: undefined, noScripts: false, noPre: false, noPost: false, skipScripts: [],
   preScripts: [], postScripts: [], bodyFile: undefined,
 });
 
@@ -72,6 +73,7 @@ function applyMeta(r: ParsedRequest, disabled: Header[], t: string): boolean {
   if (meta?.[1] === 'no-redirect') { r.followRedirects = false; return true; }
   if (meta?.[1] === 'insecure') { r.insecure = true; return true; }
   if (meta && meta[1] in FLAGS) { r[FLAGS[meta[1] as keyof typeof FLAGS]] = true; return true; }
+  if (meta?.[1] === 'skip-script' && meta[2]) { r.skipScripts.push(meta[2].trim()); return true; }
   if (meta?.[1] === 'operation' && meta[2]) { r.operation = meta[2].trim(); return true; }
   if (meta?.[1] === 'auth') { r.auth = meta[2].trim(); return true; }
   if (meta?.[1] === 'timeout' && /^\d+/.test(meta[2])) { r.timeoutSec = parseInt(meta[2], 10); return true; }
@@ -154,6 +156,7 @@ export function serializeRequest(r: ParsedRequest): string {
   if (r.noScripts) out.push('# @no-scripts');
   if (r.noPre) out.push('# @no-pre');
   if (r.noPost) out.push('# @no-post');
+  for (const p of r.skipScripts) out.push(`# @skip-script ${p}`);
   out.push(...r.preamble);
   for (const sc of r.preScripts) out.push(`< ${sc}`);
   out.push(`${r.method} ${r.url}`);

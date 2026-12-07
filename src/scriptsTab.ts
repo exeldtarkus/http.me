@@ -4,10 +4,10 @@ import * as vscode from 'vscode';
 import { promises as fs } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { parseRequest, serializeRequest, splitBlocks } from './httpFile';
-import { chainItems, moveItem, relScriptPath, scriptTemplate, withScriptLines, type ChainItem, type ScriptKind } from './scripts';
+import { chainItems, moveItem, relScriptPath, scriptTemplate, withScriptLines, withSkip, type ChainItem, type ScriptKind } from './scripts';
 import { SNIPPETS } from './scriptSnippets';
 
-export type ScriptsMessage = { type: string; kind?: unknown; path?: unknown; text?: unknown; from?: unknown; to?: unknown; choice?: unknown; target?: unknown };
+export type ScriptsMessage = { type: string; kind?: unknown; path?: unknown; text?: unknown; from?: unknown; to?: unknown; choice?: unknown; target?: unknown; skip?: unknown };
 type Post = (m: unknown) => void;
 
 const KINDS: ScriptKind[] = ['pre', 'post'];
@@ -61,7 +61,9 @@ async function known(doc: vscode.TextDocument, file: unknown): Promise<string | 
 const ONE_REQUEST = 'Scripts can be added only to a .http file with one request. Move this request to its own file first.';
 async function writeLines(doc: vscode.TextDocument, kind: ScriptKind, files: string[]): Promise<void> {
   if (splitBlocks(doc.getText()).length > 1) throw new Error(ONE_REQUEST);
-  const text = serializeRequest(withScriptLines(parseRequest(doc.getText()), kind, dirname(doc.uri.fsPath), files));
+  await writeText(doc, serializeRequest(withScriptLines(parseRequest(doc.getText()), kind, dirname(doc.uri.fsPath), files)));
+}
+async function writeText(doc: vscode.TextDocument, text: string): Promise<void> {
   const edit = new vscode.WorkspaceEdit();
   edit.replace(doc.uri, new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length)), text);
   if (!(await vscode.workspace.applyEdit(edit))) throw new Error('Could not update the script lines in the .http file');
@@ -160,6 +162,25 @@ export async function handleScriptsMessage(doc: vscode.TextDocument, m: ScriptsM
     case 'scriptRemove': {
       if (!isKind(m.kind) || typeof m.path !== 'string') return true;
       await writeLines(doc, m.kind, (await lineFiles(doc, m.kind)).filter((f) => f !== m.path));
+      await refresh();
+      return true;
+    }
+    case 'scriptSkip': {
+      const file = await known(doc, m.path);
+      if (!file || typeof m.skip !== 'boolean') return true;
+      if (splitBlocks(doc.getText()).length > 1) throw new Error(ONE_REQUEST);
+      await writeText(doc, serializeRequest(withSkip(parseRequest(doc.getText()), dirname(doc.uri.fsPath), file, m.skip)));
+      await refresh();
+      return true;
+    }
+    case 'scriptDelete': {
+      const file = await known(doc, m.path);
+      if (!file || !isKind(m.kind)) return true;
+      const ok = m.choice === 'Delete' || (await vscode.window.showWarningMessage(`Delete ${relScriptPath(dirname(doc.uri.fsPath), file)}? Other requests that use this script will stop running it.`, { modal: true }, 'Delete')) === 'Delete';
+      if (!ok) return true;
+      const lines = await lineFiles(doc, m.kind);
+      if (lines.includes(file)) await writeLines(doc, m.kind, lines.filter((f) => f !== file));
+      await vscode.workspace.fs.delete(vscode.Uri.file(file), { useTrash: true });
       await refresh();
       return true;
     }

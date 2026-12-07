@@ -726,3 +726,14 @@ test('klik kanan tab request: menu Rename… / Delete mengirim renameBlock / del
   assert.match(js, /t\.oncontextmenu = \(e\) => \{ e\.preventDefault\(\); e\.stopPropagation\(\); openTabMenu\(e\.clientX, e\.clientY, i\); \};/);
   assert.match(js, /\['Rename…', 'renameBlock'\], \['Delete', 'deleteBlock'\]/);
 });
+
+test('klik kanan item Runs in order: Remove / Don\'t use / Use again / Delete file', () => {
+  const js = require('node:fs').readFileSync(join(__dirname, '..', '..', '..', 'media', 'webview', 'panel.js'), 'utf8') as string;
+  assert.match(js, /li\.oncontextmenu = \(e\) => \{ e\.preventDefault\(\); e\.stopPropagation\(\); openCtxMenu\(e\.clientX, e\.clientY, scriptMenu\(x\)\); \};/);
+  const p = panel as unknown as { scriptMenuItems(x: { source: string; exists: boolean; skipped?: boolean }): string[] };
+  assert.deepEqual(p.scriptMenuItems({ source: 'line', exists: true }), ['Remove from this request', 'Delete file…']);
+  assert.deepEqual(p.scriptMenuItems({ source: 'folder', exists: true }), ["Don't use for this request", 'Delete file…']);
+  assert.deepEqual(p.scriptMenuItems({ source: 'folder', exists: true, skipped: true }), ['Use for this request', 'Delete file…']);
+  assert.deepEqual(p.scriptMenuItems({ source: 'own', exists: false }), []);
+  assert.deepEqual(p.scriptMenuItems({ source: 'inline', exists: true }), []);
+});

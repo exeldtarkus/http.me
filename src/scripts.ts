@@ -27,7 +27,7 @@ function folders(root: string, httpFile: string): string[] {
 export async function scriptChain(root: string, httpFile: string, r: ParsedRequest, kind: ScriptKind): Promise<ScriptRef[]> {
   if (r.noScripts || (kind === 'pre' ? r.noPre : r.noPost)) return [];
   const out: ScriptRef[] = [];
-  const seen = new Set<string>();
+  const seen = new Set<string>(r.skipScripts.map((p) => resolve(dirname(httpFile), p)));
   const add = (file: string) => { if (!seen.has(file)) { seen.add(file); out.push({ file }); } };
   for (const dir of folders(root, httpFile)) {
     const f = join(dir, `${kind}-request.js`);
@@ -345,13 +345,21 @@ export function withScriptLines(r: ParsedRequest, kind: ScriptKind, httpDir: str
 }
 
 /** item tab Scripts › Runs in order: folder script, baris `<` / `>`, inline, lalu This request (file milik request, boleh belum ada) */
-export type ChainItem = { file: string; source: 'folder' | 'line' | 'inline' | 'own'; exists: boolean; code?: string };
+export type ChainItem = { file: string; source: 'folder' | 'line' | 'inline' | 'own'; exists: boolean; code?: string; skipped?: true };
+
+/** klik kanan › Don't use / Use for this request: baris `# @skip-script` untuk file ini ditambah / dilepas */
+export function withSkip(r: ParsedRequest, httpDir: string, file: string, skip: boolean): ParsedRequest {
+  const rest = r.skipScripts.filter((p) => resolve(httpDir, p) !== file);
+  return { ...r, skipScripts: skip ? [...rest, relScriptPath(httpDir, file)] : rest };
+}
 
 export async function chainItems(root: string, httpFile: string, r: ParsedRequest, kind: ScriptKind): Promise<ChainItem[]> {
   const out: ChainItem[] = [];
+  const skip = new Set(r.skipScripts.map((p) => resolve(dirname(httpFile), p)));
+  const mark = (x: ChainItem): ChainItem => (skip.has(x.file) ? { ...x, skipped: true } : x);
   for (const dir of folders(root, httpFile)) {
     const f = join(dir, `${kind}-request.js`);
-    if (await exists(f)) out.push({ file: f, source: 'folder', exists: true });
+    if (await exists(f)) out.push(mark({ file: f, source: 'folder', exists: true }));
   }
   for (const sc of kind === 'pre' ? r.preScripts : r.postScripts) {
     const inline = /^\{%([\s\S]*)%\}$/.exec(sc);
@@ -360,6 +368,6 @@ export async function chainItems(root: string, httpFile: string, r: ParsedReques
     out.push({ file: f, source: 'line', exists: await exists(f) });
   }
   const own = ownScript(httpFile, kind);
-  out.push({ file: own, source: 'own', exists: await exists(own) });
+  out.push(mark({ file: own, source: 'own', exists: await exists(own) }));
   return out;
 }

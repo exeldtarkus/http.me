@@ -156,3 +156,18 @@ test('scriptPaths: tag XML di body (<order id="7">, </order>, <?xml ?>) bukan pa
   const text = ['POST http://x', 'Content-Type: application/xml', '', '<?xml version="1.0"?>', '<order id="7">', '  <item/>', '</order>', '> ./save.js'].join('\n');
   assert.deepEqual(scriptPaths(text).map((p) => p.path), ['./save.js']);
 });
+
+import { withSkip } from '../../src/scripts';
+test('# @skip-script: scriptChain melewati file itu; chainItems menandai skipped; withSkip menambah / melepas', () =>
+  withTempDir(async (root) => {
+    put(root, 'pre-request.js'); put(root, 'a/r.pre-request.js'); put(root, 'a/sign.js');
+    const http = join(root, 'a/r.http');
+    const r = parseRequest('# @skip-script ../pre-request.js\n< ./sign.js\nGET http://x\n');
+    assert.deepEqual(await scriptChain(root, http, r, 'pre'), [{ file: join(root, 'a/sign.js') }, { file: join(root, 'a/r.pre-request.js') }]);
+    const items = await chainItems(root, http, r, 'pre');
+    assert.deepEqual(items.map((x) => [x.source, !!x.skipped]), [['folder', true], ['line', false], ['own', false]]);
+    const off = withSkip(r, join(root, 'a'), join(root, 'a/r.pre-request.js'), true);
+    assert.deepEqual(off.skipScripts, ['../pre-request.js', './r.pre-request.js']);
+    assert.deepEqual(withSkip(off, join(root, 'a'), join(root, 'a/r.pre-request.js'), true).skipScripts, off.skipScripts, 'tidak dobel');
+    assert.deepEqual(withSkip(off, join(root, 'a'), join(root, 'pre-request.js'), false).skipScripts, ['./r.pre-request.js']);
+  }));

@@ -273,3 +273,12 @@ test('deleteBlock: blok + baris kosong sesudahnya dihapus; variabel kepala file 
   assert.match(splitBlocks(d0)[0].text, /^@host = http:\/\/x\n/);
   assert.equal(deleteBlock('GET http://a\n', 0), 'GET http://a\n', 'request terakhir tidak dihapus');
 });
+
+test('# @skip-script <path>: script folder / milik request dilewati untuk request ini (bisa lebih dari satu), round-trip', () => {
+  const t = '# @skip-script ./pre-request.js\n# @skip-script ../post-request.js\nGET http://x\n';
+  const r = parseRequest(t);
+  assert.deepEqual(r.skipScripts, ['./pre-request.js', '../post-request.js']);
+  assert.deepEqual(r.preamble, []);
+  assert.equal(serializeRequest(r), t);
+  assert.deepEqual(emptyRequest().skipScripts, []);
+});

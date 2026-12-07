@@ -8,6 +8,7 @@ const old = `### List pets
 # @name listPets
 # @operation listPets
 # @no-redirect
+# @skip-script ./pre-request.js
 < ./pre.js
 GET {{base}}/pets?limit=10
 X-Mine: keep
@@ -31,6 +32,7 @@ test('mergeRequest (Update): isi spec baru, edit user dipertahankan (script, fla
   assert.equal(m.url, '{{base}}/pets?limit=20&sort=asc');
   assert.deepEqual(m.preScripts, ['./pre.js']);
   assert.deepEqual(m.postScripts, ['./post.js']);
+  assert.deepEqual(m.skipScripts, ['./pre-request.js']);
   assert.equal(m.followRedirects, false);
   assert.ok(m.headers.some((h) => h.name === 'X-Mine' && h.enabled), 'header tambahan user');
   assert.ok(m.headers.some((h) => h.name === 'X-Api' && h.value === '2' && h.enabled), 'header baru dari spec');

@@ -600,7 +600,14 @@
     return lines;
   }
 
-  const api = { snippetSegments, autoAuthHeader, findMatches, findRanges, bodyNotice, fitTabs, xmlRanges, jsonRows, hiddenRows, foldRanges, unfold, realLines, bracketMatch, layoutGrid, bodyError, markSegments, jsonRanges, applyRanges, indentEdit, enterIndent, highlightJs, defaultScript, clampSplit, othersText, loadingState, METHODS, urlToParams, paramsToUrl, setBodyType, formToRows, rowsToForm, tokenClass, segments, completionPrefix, insertAt, lineNumbers, authForms: AUTH_FORMS, authForm, switchAuthType, isRawAuthSecret, authVariableName, parseAuthForm };
+  /** menu klik kanan item Runs in order (label; aksi di scriptMenu) */
+  function scriptMenuItems(x) {
+    if (x.source === 'inline' || !x.exists) return x.source === 'line' ? ['Remove from this request'] : [];
+    const use = x.source === 'line' ? 'Remove from this request' : x.skipped ? 'Use for this request' : "Don't use for this request";
+    return [use, 'Delete file…'];
+  }
+
+  const api = { scriptMenuItems, snippetSegments, autoAuthHeader, findMatches, findRanges, bodyNotice, fitTabs, xmlRanges, jsonRows, hiddenRows, foldRanges, unfold, realLines, bracketMatch, layoutGrid, bodyError, markSegments, jsonRanges, applyRanges, indentEdit, enterIndent, highlightJs, defaultScript, clampSplit, othersText, loadingState, METHODS, urlToParams, paramsToUrl, setBodyType, formToRows, rowsToForm, tokenClass, segments, completionPrefix, insertAt, lineNumbers, authForms: AUTH_FORMS, authForm, switchAuthType, isRawAuthSecret, authVariableName, parseAuthForm };
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (typeof acquireVsCodeApi !== 'function') return;
 
@@ -1583,11 +1590,16 @@
   }
   /** klik kanan tab request: Rename… / Delete (input & konfirmasi di host) */
   function openTabMenu(x, y, i) {
+    openCtxMenu(x, y, [['Rename…', 'renameBlock'], ['Delete', 'deleteBlock']].map(([text, type]) => [text, () => { flush(); post({ type, index: i }); }]));
+  }
+  /** menu klik kanan kecil di posisi mouse: entries = [label, aksi] */
+  function openCtxMenu(x, y, entries) {
+    if (!entries.length) return;
     menuBtn = undefined;
-    const items = [['Rename…', 'renameBlock'], ['Delete', 'deleteBlock']].map(([text, type]) => {
+    const items = entries.map(([text, run]) => {
       const b = el('button', { type: 'button', tabIndex: -1, textContent: text });
       b.setAttribute('role', 'menuitem');
-      b.onclick = () => { closeStripMenu(); flush(); post({ type, index: i }); };
+      b.onclick = () => { closeStripMenu(); run(); };
       return b;
     });
     stripMenu.replaceChildren(el('div', { className: 'rb-list' }, items));
@@ -1644,11 +1656,21 @@
     else if (item) post({ type: 'scriptLoad', path: item.file });
     renderChain();
   }
+  /** aksi menu klik kanan item rantai: label dari scriptMenuItems */
+  function scriptMenu(x) {
+    const act = {
+      'Remove from this request': () => post({ type: 'scriptRemove', kind: scKind, path: x.file }),
+      "Don't use for this request": () => post({ type: 'scriptSkip', kind: scKind, path: x.file, skip: true }),
+      'Use for this request': () => post({ type: 'scriptSkip', kind: scKind, path: x.file, skip: false }),
+      'Delete file…': () => { scFlush(); post({ type: 'scriptDelete', kind: scKind, path: x.file }); },
+    };
+    return scriptMenuItems(x).map((t) => [t, act[t]]);
+  }
   function renderChain() {
     const list = scItems();
     const lines = list.filter((x) => x.source === 'line');
     $('scChain').replaceChildren(...list.map((x, i) => {
-      const li = el('li', { className: `${x.file === scPath && x.source !== 'inline' ? 'on' : ''}${x.exists ? '' : ' missing'}`, title: x.exists ? x.label : `${x.label} (file not found)` });
+      const li = el('li', { className: `${x.file === scPath && x.source !== 'inline' ? 'on' : ''}${x.exists ? '' : ' missing'}${x.skipped ? ' skipped' : ''}`, title: !x.exists ? `${x.label} (file not found)` : x.skipped ? `${x.label} (not used for this request)` : x.label });
       li.append(el('span', { className: 'ord', textContent: `${i + 1}.` }));
       const li2 = lines.indexOf(x);
       if (li2 >= 0) {
@@ -1659,6 +1681,7 @@
         li.append(el('span', { className: 'grip', textContent: '⠿' }));
       }
       li.append(el('button', { type: 'button', className: 'nm', textContent: `${x.label}${x.dirty ? ' ●' : ''}`, onclick: () => scSelect(x) }));
+      li.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); openCtxMenu(e.clientX, e.clientY, scriptMenu(x)); };
       if (li2 >= 0) {
         li.append(
           el('button', { type: 'button', className: 'mini', textContent: '◀', title: 'Run earlier', disabled: li2 === 0, onclick: () => post({ type: 'scriptMove', kind: scKind, from: li2, to: li2 - 1 }) }),
