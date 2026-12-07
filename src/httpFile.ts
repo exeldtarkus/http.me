@@ -239,6 +239,38 @@ export function appendBlock(text: string): string {
   return `${text.endsWith(eol) ? text : text + eol}${eol}${block}`;
 }
 
+const FILE_VAR = /^\s*@[\w.-]+\s*=/;
+
+/** klik kanan tab › Rename…: ganti judul `###` blok; blok pertama tanpa `###` diberi judul sesudah variabel kepala file (tetap dibagikan) */
+export function renameBlock(text: string, index: number, name: string): string {
+  const b = splitBlocks(text)[index];
+  if (!b) return text;
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  const head = `### ${name.trim()}`;
+  if (lines[b.start].trim().startsWith('###')) lines[b.start] = head;
+  else {
+    let at = b.start;
+    while (at < b.end && (lines[at].trim() === '' || FILE_VAR.test(lines[at]))) at++;
+    lines.splice(at, 0, head);
+  }
+  return lines.join(eol);
+}
+
+/** klik kanan tab › Delete: hapus blok sampai blok berikutnya; variabel kepala file tetap; request terakhir tidak dihapus */
+export function deleteBlock(text: string, index: number): string {
+  const blocks = splitBlocks(text);
+  const b = blocks[index];
+  if (!b || blocks.length < 2) return text;
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  const next = blocks[index + 1]?.start ?? lines.length;
+  const vars = lines[b.start].trim().startsWith('###') ? [] : lines.slice(b.start, next).filter((l) => FILE_VAR.test(l));
+  const out = [...lines.slice(0, b.start), ...(vars.length ? [...vars, ''] : []), ...lines.slice(next)];
+  if (next === lines.length) { while (out.length && out[out.length - 1].trim() === '') out.pop(); out.push(''); }
+  return out.join(eol);
+}
+
 /** label tab request: judul ###, lalu # @name, lalu METHOD + path (tanpa host / query) */
 export function blockLabel(r: ParsedRequest): string {
   if (r.title) return r.title;

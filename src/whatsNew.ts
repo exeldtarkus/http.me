@@ -7,6 +7,7 @@ export type Release = { version: string; date: string; items: ReleaseItem[] };
 export const RELEASES: Release[] = [
   {
     version: '1.2.6', date: '2026-12-07', items: [
+      { kind: 'new', title: 'Rename or delete a request from its tab', detail: 'Right-click a request tab in a .http file with several requests and choose Rename… (sets the ### title) or Delete.' },
       { kind: 'new', title: 'Add another request to the same .http file', detail: 'The + button in the request panel toolbar adds a new request (### Request N) at the end of the file and opens it. With two or more requests the file shows request tabs and Send All.' },
       { kind: 'new', title: 'Rename the folder in Import preview', detail: 'The Folder name box sets the folder that an imported Postman collection or OpenAPI definition is created in, instead of the name from the file ("OpenAPI definition"). A name that already exists is flagged, so you can see what would be overwritten.' },
       { kind: 'new', title: 'Importing the same source twice asks what to do', detail: 'When a URL or file was already imported into a folder, http.me offers to update that folder or to import into a new one with a free name.' },

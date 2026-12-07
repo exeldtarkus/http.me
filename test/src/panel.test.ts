@@ -720,3 +720,9 @@ test('+ Add request: tombol di toolbar panel mengirim addBlock', () => {
   assert.match(html, /<button class="ibtn" id="addReq" type="button" title="Add request to this file"/);
   assert.match(js, /\$\('addReq'\)\.onclick = \(\) => \{ flush\(\); post\(\{ type: 'addBlock' \}\); \};/);
 });
+
+test('klik kanan tab request: menu Rename… / Delete mengirim renameBlock / deleteBlock', () => {
+  const js = require('node:fs').readFileSync(join(__dirname, '..', '..', '..', 'media', 'webview', 'panel.js'), 'utf8') as string;
+  assert.match(js, /t\.oncontextmenu = \(e\) => \{ e\.preventDefault\(\); e\.stopPropagation\(\); openTabMenu\(e\.clientX, e\.clientY, i\); \};/);
+  assert.match(js, /\['Rename…', 'renameBlock'\], \['Delete', 'deleteBlock'\]/);
+});

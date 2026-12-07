@@ -16,7 +16,7 @@ import type { HttpRequest } from './http';
 import { applyAuth, headerAuth, parseAuth, sendWithDigest, type AuthConfig, type AuthType } from './auth';
 import { webviewPage } from './webviewPage';
 import { NEW_REQUEST_TEXT, newRequestName } from './newRequest';
-import { appendBlock, blockLabel, parseRequest, replaceBlock, serializeRequest, splitBlocks, toHttpRequestWithFile, toHttpRequest, type SendableRequest, type ParsedRequest } from './httpFile';
+import { appendBlock, blockLabel, deleteBlock, renameBlock, parseRequest, replaceBlock, serializeRequest, splitBlocks, toHttpRequestWithFile, toHttpRequest, type SendableRequest, type ParsedRequest } from './httpFile';
 import { prettyJson } from './response';
 import { beautifyBody } from './beautify';
 import { importCurl, quickRequest } from './curl';
@@ -884,6 +884,18 @@ function resolve(doc: vscode.TextDocument, panel: vscode.WebviewPanel): void {
           written = appendBlock(doc.getText());
           await writeDocument(doc, written);
           picker.pick(splitBlocks(written).length - 1);
+        } else if (m.type === 'renameBlock' && typeof m.index === 'number') {
+          const b = splitBlocks(doc.getText())[m.index];
+          const name = b && (await vscode.window.showInputBox({ prompt: 'Request name', value: blockLabel(parseRequest(b.text)), validateInput: (v) => (v.trim() ? undefined : 'Enter a name') }));
+          if (name?.trim()) { written = renameBlock(doc.getText(), m.index, name); await writeDocument(doc, written); postState(); }
+        } else if (m.type === 'deleteBlock' && typeof m.index === 'number') {
+          const b = splitBlocks(doc.getText())[m.index];
+          if (b && blockCount() > 1 && (await vscode.window.showWarningMessage(`Delete request "${blockLabel(parseRequest(b.text))}" from this file?`, { modal: true }, 'Delete')) === 'Delete') {
+            // shortcut: response tersimpan per `uri#index`, blok sesudah yang dihapus menampilkan response tetangga sampai di-Send ulang; geser key bila dikeluhkan
+            written = deleteBlock(doc.getText(), m.index);
+            await writeDocument(doc, written);
+            picker.pick(Math.min(m.index < active ? active - 1 : active, blockCount() - 1));
+          }
         } else if (m.type === 'sendAll') await sendAll(doc);
         else if (m.type === 'cancelAll') cancelFile(doc.uri.toString());
         else if (m.type === 'openAsText') await openAsText(doc.uri, blockCount() > 1 ? splitBlocks(doc.getText())[active]?.start : undefined);

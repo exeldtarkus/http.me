@@ -249,3 +249,27 @@ test('appendBlock: + Add request menambah blok ### Request N di akhir file (file
   assert.equal(appendBlock('GET http://x'), 'GET http://x\n\n### Request 2\nGET http://localhost\n', 'tanpa newline akhir');
   assert.equal(splitBlocks(appendBlock('')).length, 1, 'file kosong: satu request');
 });
+
+import { renameBlock, deleteBlock } from '../../src/httpFile';
+test('renameBlock: judul ### diganti / disisipkan; variabel kepala file tetap dibagikan', () => {
+  const text = '@host = http://x\n\n# @name first\nGET {{host}}/a\n\n### Two\nPOST {{host}}/b\n';
+  const r1 = renameBlock(text, 1, 'Second');
+  assert.equal(r1, '@host = http://x\n\n# @name first\nGET {{host}}/a\n\n### Second\nPOST {{host}}/b\n');
+  const r0 = renameBlock(text, 0, 'First');
+  assert.equal(r0, '@host = http://x\n\n### First\n# @name first\nGET {{host}}/a\n\n### Two\nPOST {{host}}/b\n');
+  assert.deepEqual(splitBlocks(r0).map((b) => blockLabel(parseRequest(b.text))), ['First', 'Two']);
+  assert.match(splitBlocks(r0)[1].text, /^@host = http:\/\/x\n/, 'blok lain masih dapat @host');
+  assert.equal(renameBlock('GET http://a\r\n\r\n### x\r\nGET http://b\r\n', 1, 'y'), 'GET http://a\r\n\r\n### y\r\nGET http://b\r\n', 'CRLF');
+  assert.equal(renameBlock(text, 5, 'z'), text, 'index tidak ada');
+});
+
+test('deleteBlock: blok + baris kosong sesudahnya dihapus; variabel kepala file tetap; sisa 1 request tidak dihapus', () => {
+  const text = '@host = http://x\n\nGET {{host}}/a\n\n### Two\nPOST {{host}}/b\n\n### Three\nGET {{host}}/c\n';
+  assert.equal(deleteBlock(text, 1), '@host = http://x\n\nGET {{host}}/a\n\n### Three\nGET {{host}}/c\n');
+  assert.equal(deleteBlock(text, 2), '@host = http://x\n\nGET {{host}}/a\n\n### Two\nPOST {{host}}/b\n');
+  const d0 = deleteBlock(text, 0);
+  assert.equal(d0, '@host = http://x\n\n### Two\nPOST {{host}}/b\n\n### Three\nGET {{host}}/c\n');
+  assert.equal(splitBlocks(d0).length, 2);
+  assert.match(splitBlocks(d0)[0].text, /^@host = http:\/\/x\n/);
+  assert.equal(deleteBlock('GET http://a\n', 0), 'GET http://a\n', 'request terakhir tidak dihapus');
+});

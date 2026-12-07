@@ -1523,6 +1523,7 @@
       t.setAttribute('role', 'tab');
       t.setAttribute('aria-selected', String(i === activeBlock));
       t.onclick = () => pickTab(i);
+      t.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); openTabMenu(e.clientX, e.clientY, i); };
       return t;
     });
     const more = el('button', { type: 'button', className: 'rb-more' });
@@ -1579,6 +1580,22 @@
     stripMenu.style.left = `${Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8))}px`;
     stripMenu.style.top = `${up ? r.top - 4 - stripMenu.offsetHeight : r.bottom + 4}px`;
     (filter || items.find((b) => b.classList.contains('on')) || items[0]).focus();
+  }
+  /** klik kanan tab request: Rename… / Delete (input & konfirmasi di host) */
+  function openTabMenu(x, y, i) {
+    menuBtn = undefined;
+    const items = [['Rename…', 'renameBlock'], ['Delete', 'deleteBlock']].map(([text, type]) => {
+      const b = el('button', { type: 'button', tabIndex: -1, textContent: text });
+      b.setAttribute('role', 'menuitem');
+      b.onclick = () => { closeStripMenu(); flush(); post({ type, index: i }); };
+      return b;
+    });
+    stripMenu.replaceChildren(el('div', { className: 'rb-list' }, items));
+    stripMenu.hidden = false;
+    stripMenu.style.maxHeight = '';
+    stripMenu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - stripMenu.offsetWidth - 8))}px`;
+    stripMenu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - stripMenu.offsetHeight - 8))}px`;
+    items[0].focus();
   }
   stripMenu.addEventListener('keydown', (e) => {
     const items = [...stripMenu.querySelectorAll('.rb-list button:not([hidden])')];
