@@ -279,7 +279,7 @@ test('review R29: body none = empty state (+ JSON / + Form / + Text), Send idle 
   const js = fs.readFileSync(join(dir, 'panel.js'), 'utf8');
   assert.match(html, /<div class="bodyempty" id="bodyEmpty" hidden>/);
   for (const t of ['json', 'form', 'text']) assert.match(html, new RegExp(`<button class="btn ghost sm" type="button" data-bt="${t}">`), t);
-  assert.match(js, /\$\('bodyEmpty'\)\.hidden = req\.bodyType !== 'none' \|\| !!req\.bodyFile;/);
+  assert.match(js, /\$\('bodyEmpty'\)\.hidden = ui\.kind !== 'none';/);
   assert.match(js, /for \(const b of \$\('bodyEmpty'\)\.querySelectorAll\('button'\)\)/);
   assert.match(js, /\$\('sendIdle'\)\.hidden = running;/);
 });
@@ -760,4 +760,65 @@ test('Actual Request: params dari query URL, Type body dari Content-Type', () =>
   assert.deepEqual(['application/json', 'application/xml', 'multipart/form-data; boundary=b', 'application/x-www-form-urlencoded', 'text/plain'].map(t), ['json', 'xml', 'form-data', 'urlencoded', 'raw']);
   assert.equal(p.sentParts({ method: 'PUT', url: 'u', headers: [], note: 'Binary body (3 B)' }).type, 'binary');
   assert.deepEqual(p.sentParts({ method: 'GET', url: '{{bad url', headers: [] }).params, [], 'URL tidak valid: tanpa params');
+});
+
+type BodyReq = { headers: { name: string; value: string; enabled: boolean }[]; body: string; bodyType: string; bodyFile?: string };
+const bodyApi = panel as unknown as {
+  uiBody(r: BodyReq): { kind: string; raw: string };
+  setBodyType(r: BodyReq, type: string, stash?: string): string;
+  multipartToRows(body: string, ct: string): { key: string; value: string; enabled: boolean; file: boolean; contentType: string }[];
+  rowsToMultipart(rows: { key: string; value: string; enabled: boolean; file: boolean; contentType: string }[], boundary: string): string;
+  rowsToBatch(rows: { key: string; value: string; file?: boolean }[]): string;
+  batchToRows(text: string, old: { key: string; contentType?: string }[]): { key: string; value: string; enabled: boolean; file: boolean; contentType: string }[];
+};
+const ctOf = (r: BodyReq) => r.headers.filter((h) => h.name.toLowerCase() === 'content-type').map((h) => h.value);
+
+test('Body ala Postman: uiBody = none / form-data / urlencoded / binary / raw (+ JSON / XML / JavaScript / Plain / HTML)', () => {
+  const r = (ct: string | undefined, bodyType: string, extra: Partial<BodyReq> = {}): BodyReq => ({ headers: ct ? [{ name: 'Content-Type', value: ct, enabled: true }] : [], body: 'x', bodyType, ...extra });
+  assert.deepEqual(bodyApi.uiBody(r(undefined, 'none', { body: '' })), { kind: 'none', raw: 'JSON' });
+  assert.deepEqual(bodyApi.uiBody(r('application/x-www-form-urlencoded', 'form')), { kind: 'urlencoded', raw: 'JSON' });
+  assert.deepEqual(bodyApi.uiBody(r('multipart/form-data; boundary=b', 'text')), { kind: 'form-data', raw: 'JSON' });
+  assert.deepEqual(bodyApi.uiBody(r('image/png', 'none', { body: '', bodyFile: './a.png' })), { kind: 'binary', raw: 'JSON' });
+  assert.deepEqual(['application/json', 'application/xml', 'application/javascript', 'text/plain', 'text/html', undefined].map((ct) => bodyApi.uiBody(r(ct, ct?.includes('json') ? 'json' : ct?.includes('xml') ? 'xml' : 'text')).raw),
+    ['JSON', 'XML', 'JavaScript', 'Plain', 'HTML', 'Plain']);
+});
+
+test('setBodyType: raw JavaScript / HTML (bodyType text, Content-Type sendiri), form-data (multipart + boundary), binary (Content-Type dipertahankan)', () => {
+  const r: BodyReq = { headers: [], body: 'a', bodyType: 'text' };
+  bodyApi.setBodyType(r, 'js');
+  assert.deepEqual([r.bodyType, ...ctOf(r)], ['text', 'application/javascript']);
+  bodyApi.setBodyType(r, 'html');
+  assert.deepEqual([r.bodyType, ...ctOf(r)], ['text', 'text/html']);
+  bodyApi.setBodyType(r, 'text');
+  assert.deepEqual(ctOf(r), ['text/plain']);
+  bodyApi.setBodyType(r, 'multipart');
+  assert.equal(r.bodyType, 'text');
+  assert.match(ctOf(r)[0], /^multipart\/form-data; boundary=httpme-[\w]+$/);
+  assert.equal(r.body, '', 'teks lama bukan multipart: diganti tabel kosong');
+  const b: BodyReq = { headers: [], body: 'zz', bodyType: 'text' };
+  bodyApi.setBodyType(b, 'binary');
+  assert.deepEqual([b.body, b.bodyType, ...ctOf(b)], ['', 'none', 'application/octet-stream']);
+});
+
+test('form-data: multipart .http <-> baris (teks, file < ./path, Content Type), baris nonaktif / tanpa key tidak ditulis', () => {
+  const body = '--B\nContent-Disposition: form-data; name="title"\n\nHello {{name}}\n--B\nContent-Disposition: form-data; name="doc"; filename="a.pdf"\nContent-Type: application/pdf\n\n< ./files/a.pdf\n--B--';
+  const rows = bodyApi.multipartToRows(body, 'multipart/form-data; boundary=B');
+  assert.deepEqual(rows, [
+    { key: 'title', value: 'Hello {{name}}', enabled: true, file: false, contentType: '' },
+    { key: 'doc', value: './files/a.pdf', enabled: true, file: true, contentType: 'application/pdf' },
+  ]);
+  assert.equal(bodyApi.rowsToMultipart([...rows, { key: 'off', value: 'x', enabled: false, file: false, contentType: '' }, { key: '', value: 'y', enabled: true, file: false, contentType: '' }], 'B'), body);
+  assert.equal(bodyApi.rowsToMultipart([], 'B'), '');
+  assert.deepEqual(bodyApi.multipartToRows('', 'multipart/form-data; boundary=B'), []);
+  assert.deepEqual(bodyApi.multipartToRows('plain text', 'multipart/form-data'), []);
+});
+
+test('Batch Edit: key:value per baris, file = < ./path, Content Type lama ikut per key', () => {
+  assert.equal(bodyApi.rowsToBatch([{ key: 'a', value: '1' }, { key: 'f', value: './x.png', file: true }, { key: 'u', value: 'http://h:8/p' }]), 'a:1\nf:< ./x.png\nu:http://h:8/p');
+  assert.deepEqual(bodyApi.batchToRows('a:1\n\nf:< ./x.png\nu: http://h:8/p\nnovalue', [{ key: 'f', contentType: 'image/png' }]), [
+    { key: 'a', value: '1', enabled: true, file: false, contentType: '' },
+    { key: 'f', value: './x.png', enabled: true, file: true, contentType: 'image/png' },
+    { key: 'u', value: 'http://h:8/p', enabled: true, file: false, contentType: '' },
+    { key: 'novalue', value: '', enabled: true, file: false, contentType: '' },
+  ]);
 });

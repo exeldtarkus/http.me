@@ -187,6 +187,14 @@
   .radios { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-bottom: 8px; font-size: 13.5px; }
   .radios label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
   .radios input { margin: 0; accent-color: var(--focus); }
+  #rawType { padding: 2px 6px; font-size: 12px; }
+  #batchEdit { margin-left: auto; }
+  .batch { width: 100%; min-height: 160px; box-sizing: border-box; padding: 8px; font: 12.5px var(--mono); background: var(--vscode-input-background); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; resize: vertical; }
+  .batch[hidden], .binary[hidden] { display: none; }
+  .binary { display: flex; align-items: center; gap: 10px; padding: 8px 0; font: 12.5px var(--mono); color: var(--muted); }
+  #mpRows select { font-size: 11px; padding: 1px 2px; }
+  #mpRows .mpv { display: flex; align-items: center; gap: 6px; } #mpRows .mpv > :last-child { flex: 1; min-width: 0; }
+  #mpRows .file { width: 100%; text-align: left; font: 12px var(--mono); background: none; border: 1px dashed var(--line); border-radius: 3px; padding: 2px 6px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bodyempty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 90px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); font-size: 12.5px; }
   .bodyempty p { margin: 0; }
   .bodyempty div { display: flex; gap: 6px; }
@@ -510,11 +518,13 @@
     <div class="bar">
       <div class="radios" role="radiogroup" aria-label="Body type" id="bodyTypes">
         <label><input type="radio" name="bt" value="none"> none</label>
-        <label><input type="radio" name="bt" value="json"> JSON</label>
-        <label><input type="radio" name="bt" value="text"> Text</label>
-        <label><input type="radio" name="bt" value="xml"> XML</label>
-        <label><input type="radio" name="bt" value="form"> x-www-form-urlencoded</label>
+        <label><input type="radio" name="bt" value="form-data"> form-data</label>
+        <label><input type="radio" name="bt" value="urlencoded"> urlencoded</label>
+        <label><input type="radio" name="bt" value="binary"> binary</label>
+        <label><input type="radio" name="bt" value="raw"> raw</label>
+        <select id="rawType" aria-label="Raw body type" hidden><option>JSON</option><option>XML</option><option>JavaScript</option><option>Plain</option><option>HTML</option></select>
       </div>
+      <button class="btn link" id="batchEdit" type="button" title="Edit all rows as key:value lines" hidden>Batch Edit</button>
       <span class="note warn" id="beautifyNote" hidden></span>
       <span class="note err" id="bodyErr" role="status" hidden></span>
       <button class="icon-btn" id="bodyFind" type="button" title="Find in body (Ctrl+F)" aria-label="Find in body" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4"/><path d="M9.5 9.5L14 14"/></svg></button>
@@ -526,6 +536,9 @@
       <p>This request has no body.</p>
       <div><button class="btn ghost sm" type="button" data-bt="json">+ JSON</button><button class="btn ghost sm" type="button" data-bt="form">+ Form</button><button class="btn ghost sm" type="button" data-bt="text">+ Text</button></div>
     </div>
+    <table class="kv" id="mpTable" hidden><thead><tr><th></th><th>Key</th><th>Value</th><th>Content Type</th><th></th></tr></thead><tbody id="mpRows"></tbody></table>
+    <textarea id="batchText" class="batch" spellcheck="false" aria-label="Batch Edit (key:value per line)" placeholder="key:value (one per line, files as key:&lt; ./path)" hidden></textarea>
+    <div class="binary" id="binaryBox" hidden><button class="btn ghost sm" id="binaryPick" type="button">Select file…</button><span id="binaryPath"></span></div>
     <table class="kv" id="formTable" hidden><thead><tr><th></th><th>Key</th><th>Value</th><th></th></tr></thead><tbody id="formRows"></tbody></table>
     <p class="note" id="bodyFileNote" hidden></p>
     <p class="note warn" id="bodyWarn" hidden>GET / HEAD cannot send a body. The body is kept; use QUERY to search with a body.</p>

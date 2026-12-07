@@ -36,7 +36,7 @@ import { sendWithRelogin, sessionExpired } from './login';
 import { singleFlight } from './runner';
 import type { HttpResponse, SendOptions } from './http';
 import { handleScriptsMessage, isChainFile, saveScripts, scriptsState, type ScriptsMessage } from './scriptsTab';
-import { applyScriptRequest, overlayKV, runChain, scriptChain, toScriptRequest, type ChainResult, type ScriptContext } from './scripts';
+import { applyScriptRequest, overlayKV, relScriptPath, runChain, scriptChain, toScriptRequest, type ChainResult, type ScriptContext } from './scripts';
 
 export const REQUEST_VIEW = 'httpme.request';
 
@@ -864,7 +864,7 @@ function resolve(doc: vscode.TextDocument, panel: vscode.WebviewPanel): void {
     attachBackBar(panel, () => backKey(doc.uri)),
     onRunnerChange(postOthers),
     onRunnerChange(postBlocks),
-    panel.webview.onDidReceiveMessage(async (m: ScriptsMessage & { req?: unknown; name?: unknown; env?: unknown; key?: unknown; value?: unknown; layout?: unknown; message?: unknown; index?: unknown; opts?: unknown }) => {
+    panel.webview.onDidReceiveMessage(async (m: ScriptsMessage & { req?: unknown; name?: unknown; env?: unknown; key?: unknown; value?: unknown; layout?: unknown; message?: unknown; index?: unknown; opts?: unknown; id?: unknown }) => {
       try {
         if (await handleScriptsMessage(doc, m, postMsg)) return;
         if (await handleAuthMessage(doc, m, postMsg)) return;
@@ -899,6 +899,12 @@ function resolve(doc: vscode.TextDocument, panel: vscode.WebviewPanel): void {
             await writeDocument(doc, written);
             picker.pick(Math.min(m.index < active ? active - 1 : active, blockCount() - 1));
           }
+        } else if (m.type === 'pickFile' && typeof m.id === 'number') {
+          // body binary / bagian file form-data: path relatif ke .http (file belum disimpan: path absolut)
+          const base = doc.uri.scheme === 'file' ? dirname(doc.uri.fsPath) : undefined;
+          const pick = await vscode.window.showOpenDialog({ defaultUri: base ? vscode.Uri.file(base) : vscode.workspace.workspaceFolders?.[0]?.uri, canSelectMany: false, openLabel: 'Select' });
+          const file = pick?.[0]?.fsPath;
+          postMsg({ type: 'pickedFile', id: m.id, path: file && (base ? relScriptPath(base, file) : file) });
         } else if (m.type === 'sendAll') await sendAll(doc);
         else if (m.type === 'cancelAll') cancelFile(doc.uri.toString());
         else if (m.type === 'openAsText') await openAsText(doc.uri, blockCount() > 1 ? splitBlocks(doc.getText())[active]?.start : undefined);

@@ -130,8 +130,68 @@
     return `${base}${query ? `?${query}` : ''}${frag}`;
   }
 
-  const CONTENT_TYPES = { json: 'application/json', text: 'text/plain', xml: 'application/xml', form: 'application/x-www-form-urlencoded' };
-  const FAMILY = { json: /[/+]json\b/i, xml: /[/+]xml\b/i, form: /x-www-form-urlencoded/i, text: /^text\/plain\b/i };
+  const CONTENT_TYPES = { json: 'application/json', text: 'text/plain', xml: 'application/xml', form: 'application/x-www-form-urlencoded',
+    js: 'application/javascript', html: 'text/html', multipart: 'multipart/form-data', binary: 'application/octet-stream' };
+  const FAMILY = { json: /[/+]json\b/i, xml: /[/+]xml\b/i, form: /x-www-form-urlencoded/i, text: /^text\/plain\b/i,
+    js: /javascript/i, html: /^text\/html\b/i, multipart: /^multipart\/form-data\b.*boundary=/i, binary: /./ };
+  /** tipe pilihan UI -> bodyType model (.http hanya kenal json / xml / form / text / none; sisanya dibedakan lewat Content-Type) */
+  const MODEL_TYPE = { js: 'text', html: 'text', multipart: 'text', binary: 'none' };
+  const ctValue = (r) => ((r.headers.find((h) => h.enabled && h.name.toLowerCase() === 'content-type') || {}).value || '');
+
+  /** jenis body di UI (none / form-data / urlencoded / binary / raw) + sub-tipe raw */
+  function uiBody(r) {
+    const ct = ctValue(r).toLowerCase();
+    const raw = r.bodyType === 'json' || /json/.test(ct) ? 'JSON' : r.bodyType === 'xml' || /xml/.test(ct) ? 'XML' : /javascript/.test(ct) ? 'JavaScript' : /html/.test(ct) ? 'HTML' : 'Plain';
+    if (r.bodyFile) return { kind: 'binary', raw: 'JSON' };
+    if (r.bodyType === 'none') return { kind: 'none', raw: 'JSON' };
+    if (r.bodyType === 'form') return { kind: 'urlencoded', raw: 'JSON' };
+    if (/^multipart\/form-data/.test(ct)) return { kind: 'form-data', raw: 'JSON' };
+    return { kind: 'raw', raw };
+  }
+
+  const boundaryOf = (ct) => { const m = /boundary=(?:"([^"]+)"|([^;\s]+))/i.exec(ct); return m ? m[1] || m[2] : undefined; };
+  /** body multipart .http -> baris form-data (bagian `< ./path` = file) */
+  function multipartToRows(body, ct) {
+    const b = boundaryOf(ct);
+    if (!b) return [];
+    const lines = body.replace(/\r\n/g, '\n').split('\n');
+    let i = lines.indexOf(`--${b}`);
+    if (i < 0) return [];
+    const rows = [];
+    while (i < lines.length && lines[i] === `--${b}`) {
+      i++;
+      const head = [];
+      while (i < lines.length && lines[i] !== '') head.push(lines[i++]);
+      i++;
+      const content = [];
+      while (i < lines.length && lines[i] !== `--${b}` && lines[i] !== `--${b}--`) content.push(lines[i++]);
+      const disp = head.find((h) => /^content-disposition:/i.test(h)) || '';
+      const ctLine = head.find((h) => /^content-type:/i.test(h));
+      const file = content.length === 1 ? /^<\s+(\S.*)$/.exec(content[0]) : null;
+      rows.push({ key: (/\bname="([^"]*)"/.exec(disp) || [])[1] || '', value: file ? file[1].trim() : content.join('\n'), enabled: true, file: !!file,
+        contentType: ctLine ? ctLine.slice(ctLine.indexOf(':') + 1).trim() : '' });
+    }
+    return rows;
+  }
+  /** baris form-data -> body multipart .http. shortcut: baris nonaktif tidak disimpan (sama dengan urlencoded) */
+  function rowsToMultipart(rows, boundary) {
+    const on = rows.filter((r) => r.enabled && r.key !== '');
+    if (!on.length) return '';
+    return [...on.flatMap((r) => [`--${boundary}`,
+      `Content-Disposition: form-data; name="${r.key}"${r.file ? `; filename="${r.value.split(/[\\/]/).pop()}"` : ''}`,
+      ...(r.contentType ? [`Content-Type: ${r.contentType}`] : []), '', r.file ? `< ${r.value}` : r.value]), `--${boundary}--`].join('\n');
+  }
+  /** Batch Edit: satu baris key:value; file ditulis `< ./path` */
+  const rowsToBatch = (rows) => rows.map((r) => `${r.key}:${r.file ? `< ${r.value}` : r.value}`).join('\n');
+  function batchToRows(text, old) {
+    return text.split('\n').filter((l) => l.trim() !== '').map((l) => {
+      const at = l.indexOf(':');
+      const key = (at < 0 ? l : l.slice(0, at)).trim();
+      const v = at < 0 ? '' : l.slice(at + 1).trim();
+      const file = /^<\s+(\S.*)$/.exec(v);
+      return { key, value: file ? file[1].trim() : v, enabled: true, file: !!file, contentType: (old.find((o) => o.key === key) || {}).contentType || '' };
+    });
+  }
 
   /** pilih jenis body: Content-Type diatur (nilai user dipertahankan bila jenisnya sama); none = header & body dihapus.
    *  Mengembalikan body yang dibuang (none); stash = body itu, dipasang lagi saat kembali ke tipe lain dengan body kosong */
@@ -139,11 +199,14 @@
     const isCt = (h) => h.name.toLowerCase() === 'content-type';
     const cur = req.headers.find((h) => h.enabled && isCt(h));
     req.headers = req.headers.filter((h) => !isCt(h) || (type !== 'none' && h === cur));
-    req.bodyType = type;
-    if (type === 'none') { const dropped = req.body; req.body = ''; return dropped; }
-    if (req.body === '' && stash) req.body = stash;
-    if (!cur) req.headers.push({ name: 'Content-Type', value: CONTENT_TYPES[type], enabled: true });
-    else if (!FAMILY[type].test(cur.value)) cur.value = CONTENT_TYPES[type];
+    req.bodyType = MODEL_TYPE[type] || type;
+    if (type !== 'binary') req.bodyFile = undefined;
+    if (type === 'none' || type === 'binary') { const dropped = req.body; req.body = ''; if (type === 'none') return dropped; }
+    else if (req.body === '' && stash) req.body = stash;
+    const value = type === 'multipart' ? `${CONTENT_TYPES.multipart}; boundary=httpme-${Math.random().toString(36).slice(2, 10)}` : CONTENT_TYPES[type];
+    if (!cur) req.headers.push({ name: 'Content-Type', value, enabled: true });
+    else if (!FAMILY[type].test(cur.value)) cur.value = value;
+    if (type === 'multipart' && !multipartToRows(req.body, ctValue(req)).length) req.body = '';
     return '';
   }
 
@@ -626,7 +689,7 @@
     return lines;
   }
 
-  const api = { sentParts, consoleLines, scriptMenuItems, snippetSegments, autoAuthHeader, findMatches, findRanges, bodyNotice, fitTabs, xmlRanges, jsonRows, hiddenRows, foldRanges, unfold, realLines, bracketMatch, layoutGrid, bodyError, markSegments, jsonRanges, applyRanges, indentEdit, enterIndent, highlightJs, defaultScript, clampSplit, othersText, loadingState, METHODS, urlToParams, paramsToUrl, setBodyType, formToRows, rowsToForm, tokenClass, segments, completionPrefix, insertAt, lineNumbers, authForms: AUTH_FORMS, authForm, switchAuthType, isRawAuthSecret, authVariableName, parseAuthForm };
+  const api = { uiBody, multipartToRows, rowsToMultipart, rowsToBatch, batchToRows, sentParts, consoleLines, scriptMenuItems, snippetSegments, autoAuthHeader, findMatches, findRanges, bodyNotice, fitTabs, xmlRanges, jsonRows, hiddenRows, foldRanges, unfold, realLines, bracketMatch, layoutGrid, bodyError, markSegments, jsonRanges, applyRanges, indentEdit, enterIndent, highlightJs, defaultScript, clampSplit, othersText, loadingState, METHODS, urlToParams, paramsToUrl, setBodyType, formToRows, rowsToForm, tokenClass, segments, completionPrefix, insertAt, lineNumbers, authForms: AUTH_FORMS, authForm, switchAuthType, isRawAuthSecret, authVariableName, parseAuthForm };
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (typeof acquireVsCodeApi !== 'function') return;
 
@@ -747,30 +810,87 @@
       return `<div class="gl${shut ? ' shut' : can.has(i) ? ' can' : ''}" data-l="${i}">${n}</div>`;
     }).join('');
   }
+  /** form-data: Key / Value (teks atau file) / Content Type; pola baris baru sama dengan kvTable */
+  function mpTable(tbody, rows, onChange) {
+    tbody.replaceChildren();
+    const addRow = (row, isNew) => {
+      const tr = el('tr', { className: row.enabled ? '' : 'off' });
+      const on = el('input', { type: 'checkbox', checked: row.enabled, title: 'Enabled (click to turn on / off)', tabIndex: -1 });
+      const k = el('input', { type: 'text', value: row.key, placeholder: isNew ? 'Key' : '', spellcheck: false });
+      const kind = el('select', { title: 'Text or file' }, [el('option', { textContent: 'Text' }), el('option', { textContent: 'File' })]);
+      kind.value = row.file ? 'File' : 'Text';
+      const v = row.file ? el('button', { type: 'button', className: 'file', textContent: row.value || 'Select file…', title: row.value || 'Select file…' })
+        : el('input', { type: 'text', value: row.value, placeholder: isNew ? 'Value' : '', spellcheck: false });
+      const ct = el('input', { type: 'text', value: row.contentType, placeholder: 'Auto', spellcheck: false });
+      const del = el('button', { className: 'del', type: 'button', title: 'Remove', innerHTML: TRASH });
+      del.setAttribute('aria-label', 'Remove');
+      tr.append(el('td', { className: 'c' }, [on]), el('td', {}, [k.type === 'text' ? mirror(k) : k]),
+        el('td', {}, [el('div', { className: 'mpv' }, [kind, row.file ? v : mirror(v)])]), el('td', {}, [ct]), el('td', { className: 'x' }, [del]));
+      tbody.append(tr);
+      const live = () => {
+        if (isNew) { isNew = false; rows.push(row); k.placeholder = ''; addRow({ key: '', value: '', enabled: true, file: false, contentType: '' }, true); }
+      };
+      on.onchange = () => { live(); row.enabled = on.checked; tr.className = row.enabled ? '' : 'off'; onChange(false); };
+      k.oninput = () => { live(); row.key = k.value; onChange(false); };
+      kind.onchange = () => { live(); row.file = kind.value === 'File'; row.value = ''; onChange(true); };
+      if (row.file) v.onclick = () => pickFile((path) => { live(); row.value = path; onChange(true); });
+      else v.oninput = () => { live(); row.value = v.value; onChange(false); };
+      ct.oninput = () => { live(); row.contentType = ct.value; onChange(false); };
+      del.onclick = () => { if (isNew) return; rows.splice(rows.indexOf(row), 1); onChange(true); };
+    };
+    for (const r of rows) addRow(r, false);
+    addRow({ key: '', value: '', enabled: true, file: false, contentType: '' }, true);
+  }
+  let mpRows = [];
+  let batchOn = false;
+  /** pilih file lewat dialog VS Code (host); path relatif ke file .http */
+  const pickCbs = new Map();
+  let pickSeq = 0;
+  function pickFile(cb) { pickSeq++; pickCbs.set(pickSeq, cb); post({ type: 'pickFile', id: pickSeq }); }
+  /** tulis baris tabel (form-data / urlencoded) ke body */
+  function writeRows(rows, kind) {
+    req.body = kind === 'form-data' ? rowsToMultipart(rows, boundaryOf(ctValue(req)) || 'httpme') : rowsToForm(rows);
+  }
   function renderBody() {
-    $('bodyFileNote').hidden = !req.bodyFile;
-    $('bodyFileNote').textContent = req.bodyFile ? `The body is read from ${req.bodyFile} when the request is sent.` : '';
-    for (const r of document.getElementsByName('bt')) r.checked = r.value === req.bodyType;
-    const form = req.bodyType === 'form';
-    $('beautify').hidden = !['json', 'xml'].includes(req.bodyType) || !!req.bodyFile;
+    const ui = uiBody(req);
+    $('bodyFileNote').hidden = true;
+    for (const r of document.getElementsByName('bt')) r.checked = r.value === ui.kind;
+    $('rawType').hidden = ui.kind !== 'raw';
+    $('rawType').value = ui.raw;
+    const form = ui.kind === 'urlencoded';
+    const mp = ui.kind === 'form-data';
+    if (!form && !mp) batchOn = false;
+    $('batchEdit').hidden = !form && !mp;
+    $('batchEdit').textContent = batchOn ? 'Key-Value Edit' : 'Batch Edit';
+    $('binaryBox').hidden = ui.kind !== 'binary';
+    $('binaryPath').textContent = req.bodyFile ? `The body is read from ${req.bodyFile} when the request is sent.` : '';
+    $('beautify').hidden = ui.kind !== 'raw' || !['json', 'xml'].includes(req.bodyType);
     $('beautifyNote').hidden = true;
-    $('bodyText').hidden = form || req.bodyType === 'none';
+    $('bodyText').hidden = ui.kind !== 'raw';
     // pembungkus mirror (flex: 1) ikut disembunyikan: tabel form langsung di bawah pilihan tipe body
     $('bodyText').closest('.vwrap').hidden = $('bodyText').hidden;
     $('bodyEd').hidden = $('bodyText').hidden;
     $('bodyFind').hidden = $('bodyText').hidden;
     if ($('bodyFind').hidden && !$('bodyFindBar').hidden) closeBodyFind();
-    $('formTable').hidden = !form;
-    if (form) {
+    $('formTable').hidden = !form || batchOn;
+    $('mpTable').hidden = !mp || batchOn;
+    $('batchText').hidden = !batchOn;
+    const rowsChanged = (rows, kind) => (structural) => {
+      writeRows(rows, kind);
+      if (structural) renderBody();
+      renderMethod();
+      changed();
+    };
+    if (batchOn) {
+      if (document.activeElement !== $('batchText')) $('batchText').value = rowsToBatch(form ? formToRows(req.body) : multipartToRows(req.body, ctValue(req)));
+    } else if (form) {
       formRows = formToRows(req.body);
-      kvTable($('formRows'), formRows, 'key', (structural) => {
-        req.body = rowsToForm(formRows);
-        if (structural) renderBody();
-        renderMethod();
-        changed();
-      });
+      kvTable($('formRows'), formRows, 'key', rowsChanged(formRows, 'urlencoded'));
+    } else if (mp) {
+      mpRows = multipartToRows(req.body, ctValue(req));
+      mpTable($('mpRows'), mpRows, rowsChanged(mpRows, 'form-data'));
     } else if (unfold($('bodyText').value, folds) !== req.body) $('bodyText').value = req.body; // body sama: lipatan tetap
-    $('bodyEmpty').hidden = req.bodyType !== 'none' || !!req.bodyFile;
+    $('bodyEmpty').hidden = ui.kind !== 'none';
     paintGutter();
     paintBodyError();
   }
@@ -1280,27 +1400,45 @@
     }
   });
   let bodyStash = '';
+  const KIND_TYPE = { none: 'none', 'form-data': 'multipart', urlencoded: 'form' };
+  const RAW_TYPE = { JSON: 'json', XML: 'xml', JavaScript: 'js', Plain: 'text', HTML: 'html' };
+  /** ganti tipe body (setBodyType) lalu render ulang; text -> form: body lama yang bukan key=value tetap utuh sampai tabel diedit,
+   *  none -> tipe lain: body sebelum none dipasang lagi */
+  function selectBody(type, file) {
+    batchOn = false;
+    const dropped = setBodyType(req, type, bodyStash);
+    if (file) req.bodyFile = file;
+    bodyStash = type === 'none' ? dropped || bodyStash : '';
+    const xmlErr = type === 'xml' ? bodyError(req.body, 'xml') : undefined;
+    if (xmlErr) post({ type: 'warn', message: `The body is not valid XML (${xmlErr.message}). Fix the body or choose another body type.` });
+    renderHeaders();
+    renderBody();
+    renderMethod();
+    changed();
+  }
+  const pickBinary = () => pickFile((path) => selectBody('binary', path));
   for (const r of document.getElementsByName('bt')) {
     r.onchange = () => {
-      // text -> form: body lama yang bukan key=value tetap utuh di .http sampai tabel form diedit
-      // none -> tipe lain: body sebelum none dipasang lagi
-      const dropped = setBodyType(req, r.value, bodyStash);
-      bodyStash = r.value === 'none' ? dropped || bodyStash : '';
-      const xmlErr = r.value === 'xml' && !req.bodyFile ? bodyError(req.body, 'xml') : undefined;
-      if (xmlErr) post({ type: 'warn', message: `The body is not valid XML (${xmlErr.message}). Fix the body or choose another body type.` });
-      renderHeaders();
-      renderBody();
-      renderMethod();
-      changed();
+      // binary: tipe baru dipasang setelah file dipilih (batal = tetap tipe lama)
+      if (r.value === 'binary') { renderBody(); pickBinary(); return; }
+      selectBody(r.value === 'raw' ? RAW_TYPE[$('rawType').value] : KIND_TYPE[r.value]);
     };
   }
+  $('rawType').onchange = () => selectBody(RAW_TYPE[$('rawType').value]);
+  $('binaryPick').onclick = pickBinary;
+  $('batchEdit').onclick = () => { batchOn = !batchOn; renderBody(); if (batchOn) $('batchText').focus(); };
+  $('batchText').oninput = () => {
+    const kind = uiBody(req).kind;
+    const old = kind === 'form-data' ? multipartToRows(req.body, ctValue(req)) : [];
+    writeRows(batchToRows($('batchText').value, old), kind);
+    renderMethod();
+    changed();
+  };
   // body none: tombol + JSON / + Form / + Text = pilih tipe body itu
   for (const b of $('bodyEmpty').querySelectorAll('button')) {
     b.onclick = () => {
-      const r = [...document.getElementsByName('bt')].find((x) => x.value === b.dataset.bt);
-      r.checked = true;
-      r.onchange();
-      $('bodyText').focus();
+      selectBody(b.dataset.bt);
+      if (!$('bodyText').hidden) $('bodyText').focus();
     };
   }
   for (const b of $('reqTabs').querySelectorAll('button')) {
@@ -1893,6 +2031,11 @@
   });
 
   window.addEventListener('message', (e) => {
+    if (e.data && e.data.type === 'pickedFile') {
+      const cb = pickCbs.get(e.data.id);
+      pickCbs.delete(e.data.id);
+      if (cb && typeof e.data.path === 'string') cb(e.data.path);
+    }
     const m = e.data;
     // tab request dipindah dari host (Open in http.me): edit tertunda dikirim dulu ke blok asalnya
     if (m.blocks && m.active !== activeBlock) flush();
