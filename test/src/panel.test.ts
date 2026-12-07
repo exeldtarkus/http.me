@@ -926,3 +926,36 @@ test('UI find bar body ala Search VS Code: toggle di dalam kotak input', () => {
   assert.match(html, /<div class="fbox"><input id="bodyFindInput"[^>]*placeholder="Search"[^>]*><button[^>]*id="bodyCase"[^>]*title="Match Case"[^>]*aria-pressed="false"[^>]*>Aa<\/button><button[^>]*id="bodyWord"[^>]*title="Match Whole Word"[^>]*>ab<\/button><button[^>]*id="bodyRegex"[^>]*title="Use Regular Expression"[^>]*>\.\*<\/button><\/div>/);
   assert.match(html, /<div class="fbox"><input id="bodyReplInput"[^>]*placeholder="Replace"[^>]*><button[^>]*id="bodyPreserve"[^>]*title="Preserve Case"[^>]*>AB<\/button><\/div>/);
 });
+
+const wsApi = panel as unknown as {
+  wsMarks(text: string): { start: number; end: number; val: string }[];
+  wsHtml(html: string): string;
+  jsonRows(html: string, ws?: (line: string) => string): string;
+};
+test('whitespace ala VS Code: indentasi & spasi beruntun = titik, spasi di akhir baris = merah', () => {
+  const t = '{\n    "a": "x",  \n  "b":  1\n}';
+  assert.deepEqual(wsApi.wsMarks(t), [
+    { start: 2, end: 6, val: 'dot' }, { start: 15, end: 17, val: 'trail' },
+    { start: 18, end: 20, val: 'dot' }, { start: 24, end: 26, val: 'dot' },
+  ]);
+  assert.deepEqual(wsApi.wsMarks('a b\n\t\tc'), [{ start: 4, end: 6, val: 'dot' }], 'satu spasi antar kata tanpa titik; tab ikut');
+  assert.deepEqual(wsApi.wsMarks('   '), [{ start: 0, end: 3, val: 'trail' }], 'baris hanya spasi = merah');
+  assert.deepEqual(wsApi.wsMarks(''), []);
+});
+
+test('wsHtml (body response): penanda di teks, atribut tag tidak disentuh', () => {
+  assert.equal(wsApi.wsHtml('  <span class="k">"a"</span>: 1  \n}'), '<span class="ws-dot">  </span><span class="k">"a"</span>: 1<span class="ws-trail">  </span>\n}');
+  assert.equal(wsApi.wsHtml('a b'), 'a b');
+  assert.match(wsApi.jsonRows('{\n  "a": 1\n}', wsApi.wsHtml), /<span class="lc"><span class="ws-dot">  <\/span>"a": 1<\/span>/);
+  assert.match(wsApi.jsonRows('{\n  "a": 1\n}', wsApi.wsHtml), /data-end="2"/, 'lipatan tetap terdeteksi');
+});
+
+test('whitespace dipakai di editor body request (mirror) dan body response, gaya titik + merah', () => {
+  const dir = join(__dirname, '..', '..', '..', 'media', 'webview');
+  const js = require('node:fs').readFileSync(join(dir, 'panel.js'), 'utf8') as string;
+  const html = require('node:fs').readFileSync(join(dir, 'panel.html'), 'utf8') as string;
+  assert.match(js, /applyRanges\(segs, wsMarks\(input\.value\), 'ws'\)/);
+  assert.match(js, /jsonRows\(res\.bodyHtml, wsHtml\) : wsHtml\(res\.bodyHtml\)/);
+  assert.match(html, /\.ws-dot \{/);
+  assert.match(html, /\.ws-trail \{/);
+});

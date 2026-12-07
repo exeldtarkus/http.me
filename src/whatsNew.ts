@@ -7,6 +7,7 @@ export type Release = { version: string; date: string; items: ReleaseItem[] };
 export const RELEASES: Release[] = [
   {
     version: '1.2.6', date: '2026-12-07', items: [
+      { kind: 'improved', title: 'Whitespace is visible in request and response bodies', detail: 'Like VS Code: indentation, runs of spaces and tabs show faint dots, and spaces at the end of a line are marked red. Works for every body format; copying the text is not affected.' },
       { kind: 'new', title: 'Ctrl+D in the body editor', detail: 'Like Add Selection to Next Find Match in VS Code: the first Ctrl+D selects the word at the cursor, each next Ctrl+D adds the next match. Typing, Backspace and Delete then change every selection at once. Escape, an arrow key or a click goes back to one cursor.' },
       { kind: 'improved', title: 'Find and replace in the body works like VS Code search', detail: 'Ctrl+F opens a floating search box in the top-right corner of the body editor without pushing the editor down. Inside the box: Aa (Match Case, Alt+C), ab (Match Whole Word, Alt+W) and .* (Use Regular Expression, Alt+R). The arrow on the left (or Ctrl+H) shows Replace with AB (Preserve Case, Alt+P), Replace (Enter) and Replace All (Ctrl+Alt+Enter, one undo step). Regular expressions can use $1 in the replacement.' },
       { kind: 'fixed', title: 'No more "Invalid request index" after deleting a request', detail: 'Also, Batch Edit and Beautify are hidden when the body type does not use them.' },

@@ -112,6 +112,9 @@
   #bodyWord { text-decoration: underline; }
   #bodyFindBar .count { min-width: 64px; text-align: center; }
   #bodyReplToggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+  /* whitespace ala VS Code: titik untuk indentasi / spasi beruntun (spasi asli tetap, digambar lewat background), merah untuk spasi di akhir baris */
+  .ws-dot { background: radial-gradient(circle, var(--vscode-editorWhitespace-foreground, #8888) 0.9px, transparent 1.4px) 0 0 / 1ch 100% repeat-x; }
+  .ws-trail { background-color: var(--vscode-editorError-background, #f003); box-shadow: inset 0 0 0 1px var(--vscode-editorError-foreground, #f448); border-radius: 2px; }
   /* Ctrl+D: seleksi tambahan + caret tambahan di lapisan mirror */
   .jx-mc-sel { background: var(--vscode-editor-selectionBackground, #264f78); }
   .jx-mc-caret { box-shadow: inset 2px 0 0 var(--vscode-editorCursor-foreground, var(--fg)); }

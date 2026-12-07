@@ -505,7 +505,24 @@
 
   /** HTML JSON rapi (host, satu baris per item) -> baris bergutter ala editor VS Code: nomor + panah lipat di kiri.
    *  Baris pembuka (.fo, data-end = baris penutup) membawa .fz = ringkasan (data-n) + penutupnya, tampil saat dilipat */
-  function jsonRows(html) {
+  /** whitespace ala VS Code (renderWhitespace boundary + trailing): indentasi / spasi beruntun / tab = 'dot', spasi di akhir baris = 'trail' */
+  function wsMarks(text) {
+    const out = [];
+    let at = 0;
+    for (const line of text.split('\n')) {
+      const tail = /[ \t]+$/.exec(line);
+      const tailAt = tail ? tail.index : line.length;
+      const lead = /^[ \t]+/.exec(line);
+      if (lead && lead[0].length < line.length) out.push({ start: at, end: at + lead[0].length, val: 'dot' });
+      for (const m of line.slice(0, tailAt).matchAll(/ {2,}|\t+/g)) if (m.index > 0 && !(lead && m.index < lead[0].length)) out.push({ start: at + m.index, end: at + m.index + m[0].length, val: 'dot' });
+      if (tail) out.push({ start: at + tail.index, end: at + line.length, val: 'trail' });
+      at += line.length + 1;
+    }
+    return out;
+  }
+  /** penanda whitespace untuk HTML body response (sudah di-escape): hanya spasi di teks, atribut tag (satu spasi) tidak tersentuh */
+  const wsHtml = (html) => html.split('\n').map((line) => line.replace(/^[ \t]+|[ \t]+$| {2,}|\t+/g, (m, off) => `<span class="ws-${off + m.length === line.length ? 'trail' : 'dot'}">${m}</span>`)).join('\n');
+  function jsonRows(html, ws) {
     const lines = html.split('\n');
     const ends = lines.map(() => -1);
     const counts = lines.map(() => 0);
@@ -518,7 +535,7 @@
     });
     return lines.map((line, i) => {
       const end = ends[i];
-      let lc = line;
+      let lc = ws ? ws(line) : line;
       if (end >= 0) {
         const close = lines[end].trimStart();
         const n = counts[i];
@@ -755,7 +772,7 @@
     return out + text.slice(last);
   }
 
-  const api = { preserveCase, replacement, wordAt, nextOccurrence, multiEdit, replaceAll, uiBody, multipartToRows, rowsToMultipart, rowsToBatch, batchToRows, sentParts, consoleLines, scriptMenuItems, snippetSegments, autoAuthHeader, findMatches, findRanges, bodyNotice, fitTabs, xmlRanges, jsonRows, hiddenRows, foldRanges, unfold, realLines, bracketMatch, layoutGrid, bodyError, markSegments, jsonRanges, applyRanges, indentEdit, enterIndent, highlightJs, defaultScript, clampSplit, othersText, loadingState, METHODS, urlToParams, paramsToUrl, setBodyType, formToRows, rowsToForm, tokenClass, segments, completionPrefix, insertAt, lineNumbers, authForms: AUTH_FORMS, authForm, switchAuthType, isRawAuthSecret, authVariableName, parseAuthForm };
+  const api = { wsMarks, wsHtml, preserveCase, replacement, wordAt, nextOccurrence, multiEdit, replaceAll, uiBody, multipartToRows, rowsToMultipart, rowsToBatch, batchToRows, sentParts, consoleLines, scriptMenuItems, snippetSegments, autoAuthHeader, findMatches, findRanges, bodyNotice, fitTabs, xmlRanges, jsonRows, hiddenRows, foldRanges, unfold, realLines, bracketMatch, layoutGrid, bodyError, markSegments, jsonRanges, applyRanges, indentEdit, enterIndent, highlightJs, defaultScript, clampSplit, othersText, loadingState, METHODS, urlToParams, paramsToUrl, setBodyType, formToRows, rowsToForm, tokenClass, segments, completionPrefix, insertAt, lineNumbers, authForms: AUTH_FORMS, authForm, switchAuthType, isRawAuthSecret, authVariableName, parseAuthForm };
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (typeof acquireVsCodeApi !== 'function') return;
 
@@ -1035,6 +1052,7 @@
     // shortcut: warna JSON / XML hanya untuk body <= 200 KB, lebih besar teks polos (mirror tiap ketikan)
     if (input.id === 'bodyText' && req && ['json', 'xml'].includes(req.bodyType) && input.value.length <= 200000) segs = applyRanges(segs, req.bodyType === 'xml' ? xmlRanges(input.value) : jsonRanges(input.value), 'j');
     if (err) segs = markSegments(segs, err.start, err.end);
+    if (input.id === 'bodyText' && input.value.length <= 200000) segs = applyRanges(segs, wsMarks(input.value), 'ws');
     if (input.id === 'bodyText' && bodyQuery) segs = applyRanges(segs, findRanges(input.value, bodyQuery, bodyAt, bodyOpts), 'find');
     if (input.id === 'bodyText' && multi.length > 1) {
       segs = applyRanges(segs, multi.map((r) => (r.start < r.end ? { start: r.start, end: r.end, val: 'sel' } : { start: r.start, end: Math.min(r.start + 1, input.value.length), val: 'caret' })).filter((r) => r.end > r.start), 'mc');
@@ -1044,7 +1062,7 @@
     if (bm) segs = applyRanges(segs, bm.map((p) => ({ start: p, end: p + 1, val: true })), 'bm');
     if (marks.length) segs = applyRanges(segs, marks.map((x) => ({ start: x.index, end: x.index + 1, val: true })), 'fold');
     m.replaceChildren(...segs.map((s) => {
-      if (s.err || s.j || s.bm || s.fold || s.find || s.mc) return el('span', { className: `${s.mc ? `jx-mc-${s.mc} ` : ''}${s.err ? 'synerr ' : ''}${s.j ? `jx-${s.j} ` : ''}${s.bm ? 'jx-bm ' : ''}${s.find ? `jx-find${s.find === 'cur' ? ' jx-find-cur' : ''} ` : ''}${s.fold ? 'jx-fold' : ''}`.trim(), textContent: s.text });
+      if (s.err || s.j || s.bm || s.fold || s.find || s.mc || s.ws) return el('span', { className: `${s.ws ? `ws-${s.ws} ` : ''}${s.mc ? `jx-mc-${s.mc} ` : ''}${s.err ? 'synerr ' : ''}${s.j ? `jx-${s.j} ` : ''}${s.bm ? 'jx-bm ' : ''}${s.find ? `jx-find${s.find === 'cur' ? ' jx-find-cur' : ''} ` : ''}${s.fold ? 'jx-fold' : ''}`.trim(), textContent: s.text });
       if (!s.name) return document.createTextNode(s.text);
       const t = el('span', { className: `tok t-${s.cls}`, textContent: s.text });
       t.dataset.name = s.name;
@@ -1053,7 +1071,7 @@
     // input satu baris: teks lebih panjang dari field ikut bergeser sesuai scroll input
     m.scrollTop = input.scrollTop;
     m.scrollLeft = input.scrollLeft;
-    input.parentNode?.classList.toggle('tokd', segs.some((s) => s.name || s.err || s.j || s.bm || s.fold || s.find || s.mc));
+    input.parentNode?.classList.toggle('tokd', segs.some((s) => s.name || s.err || s.j || s.bm || s.fold || s.find || s.mc || s.ws));
   }
   function syncMirrors() {
     for (const input of mirrors) {
@@ -1677,7 +1695,7 @@
     resText = undefined;
     $('resBody').classList.toggle('json', isJson);
     $('expandAll').hidden = $('collapseAll').hidden = !isJson;
-    if (res) $('resBody').innerHTML = isJson ? jsonRows(res.bodyHtml) : res.bodyHtml; // sudah di-escape di host (response.ts)
+    if (res) $('resBody').innerHTML = isJson ? jsonRows(res.bodyHtml, wsHtml) : wsHtml(res.bodyHtml); // sudah di-escape di host (response.ts)
     if (isJson) {
       resText = el('pre', { innerHTML: res.bodyHtml }).textContent; // Copy = JSON asli, tanpa nomor baris / ringkasan lipatan
       $('resBody').style.setProperty('--gw', `${String($('resBody').children.length).length}ch`);
