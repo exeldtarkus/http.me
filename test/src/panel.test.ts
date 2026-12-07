@@ -676,7 +676,7 @@ test('Body: find bar (tombol Ctrl+F, prev/next, jumlah hasil, sorotan di mirror)
   assert.match(html, /id="bodyFindNext"/);
   assert.match(html, /id="bodyFindClose"/);
   assert.match(html, /\.jx-find/);
-  assert.match(js, /findRanges\(input\.value, bodyQuery, bodyAt\)/);
+  assert.match(js, /findRanges\(input\.value, bodyQuery, bodyAt, bodyOpts\)/);
   assert.match(js, /stepBodyFind\(e\.shiftKey \? -1 : 1\)/);
 });
 
@@ -847,7 +847,7 @@ test('Find body melayang di pojok kanan atas editor (tidak menambah baris), togg
   assert.match(html, /<div class="bodyed" id="bodyEd"><div class="findbar" id="bodyFindBar" hidden>/, 'find bar di dalam editor body');
   assert.match(html, /#bodyFindBar \{ position: absolute;/);
   assert.match(html, /id="bodyReplToggle"[^>]*title="Toggle Replace"/);
-  assert.match(html, /<div class="frow" id="bodyReplRow" hidden><input id="bodyReplInput"[^>]*placeholder="Replace"/);
+  assert.match(html, /<div class="frow" id="bodyReplRow" hidden><div class="fbox"><input id="bodyReplInput"/);
   assert.match(html, /id="bodyRepl"[^>]*title="Replace \(Enter\)"/);
   assert.match(html, /id="bodyReplAll"[^>]*title="Replace All \(Ctrl\+Alt\+Enter\)"/);
 });
@@ -895,4 +895,34 @@ test('Ctrl+D tersambung di editor body (keydown d + beforeinput multi-seleksi, s
   assert.match(js, /e\.key\.toLowerCase\(\) === 'd'\) \{\n\s+e\.preventDefault\(\);/);
   assert.match(js, /\$\('bodyText'\)\.addEventListener\('beforeinput'/);
   assert.match(html, /\.jx-mc-sel \{/);
+});
+
+const fo = panel as unknown as {
+  findMatches(t: string, q: string, o?: { caseSensitive?: boolean; word?: boolean; regex?: boolean }): { start: number; end: number }[];
+  preserveCase(orig: string, repl: string): string;
+  replacement(match: string, q: string, repl: string, o: { caseSensitive?: boolean; regex?: boolean; preserve?: boolean }): string;
+};
+test('Find body ala Search VS Code: Aa (Match Case), ab (Whole Word), .* (Regex); regex tidak valid = tanpa hasil', () => {
+  const t = 'Polis polis POLIS polisNo';
+  const pos = (o: object, q = 'polis') => fo.findMatches(t, q, o).map((m) => m.start);
+  assert.deepEqual(pos({}), [0, 6, 12, 18], 'default tanpa beda huruf');
+  assert.deepEqual(pos({ caseSensitive: true }), [6, 18]);
+  assert.deepEqual(pos({ word: true }), [0, 6, 12], 'polisNo bukan kata utuh');
+  assert.deepEqual(pos({ regex: true }, 'p\\w+s'), [0, 6, 12, 18]);
+  assert.deepEqual(pos({ regex: true, caseSensitive: true, word: true }, 'p\\w+s'), [6]);
+  assert.deepEqual(pos({ regex: true }, '(unclosed'), []);
+  assert.deepEqual(pos({ regex: true }, 'x*'), [], 'kecocokan kosong diabaikan');
+});
+
+test('Replace: AB (Preserve Case) + regex $1', () => {
+  assert.deepEqual(['POLIS', 'polis', 'Polis', 'pOLis'].map((m) => fo.preserveCase(m, 'nomor')), ['NOMOR', 'nomor', 'Nomor', 'nomor']);
+  assert.equal(fo.replacement('POLIS', 'polis', 'nomor', { preserve: true }), 'NOMOR');
+  assert.equal(fo.replacement('polis', 'polis', 'Nomor', {}), 'Nomor', 'tanpa AB: apa adanya');
+  assert.equal(fo.replacement('id_552', 'id_(\\d+)', 'no-$1', { regex: true }), 'no-552');
+});
+
+test('UI find bar body ala Search VS Code: toggle di dalam kotak input', () => {
+  const html = require('node:fs').readFileSync(join(__dirname, '..', '..', '..', 'media', 'webview', 'panel.html'), 'utf8') as string;
+  assert.match(html, /<div class="fbox"><input id="bodyFindInput"[^>]*placeholder="Search"[^>]*><button[^>]*id="bodyCase"[^>]*title="Match Case"[^>]*aria-pressed="false"[^>]*>Aa<\/button><button[^>]*id="bodyWord"[^>]*title="Match Whole Word"[^>]*>ab<\/button><button[^>]*id="bodyRegex"[^>]*title="Use Regular Expression"[^>]*>\.\*<\/button><\/div>/);
+  assert.match(html, /<div class="fbox"><input id="bodyReplInput"[^>]*placeholder="Replace"[^>]*><button[^>]*id="bodyPreserve"[^>]*title="Preserve Case"[^>]*>AB<\/button><\/div>/);
 });

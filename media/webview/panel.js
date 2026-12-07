@@ -625,16 +625,37 @@
   }
 
   /** posisi kecocokan teks biasa (bukan regex), tanpa beda huruf besar / kecil */
-  function findMatches(text, query) {
+  /** opsi o (find bar body): caseSensitive (Aa), word (ab), regex (.*); default = teks biasa tanpa beda huruf */
+  function findMatches(text, query, o = {}) {
     const out = [];
     if (!query) return out;
-    const hay = text.toLowerCase(), needle = query.toLowerCase();
-    for (let i = hay.indexOf(needle); i >= 0; i = hay.indexOf(needle, i + needle.length)) out.push({ start: i, end: i + needle.length });
+    if (!o.regex && !o.word) {
+      const hay = o.caseSensitive ? text : text.toLowerCase(), needle = o.caseSensitive ? query : query.toLowerCase();
+      for (let i = hay.indexOf(needle); i >= 0; i = hay.indexOf(needle, i + needle.length)) out.push({ start: i, end: i + needle.length });
+      return out;
+    }
+    const src = o.regex ? query : query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    let re;
+    try { re = new RegExp(o.word ? `(?<![\\w$])(?:${src})(?![\\w$])` : src, `g${o.caseSensitive ? '' : 'i'}`); } catch { return out; } // regex belum lengkap saat diketik: tanpa hasil, sengaja
+    for (const m of text.matchAll(re)) if (m[0]) out.push({ start: m.index, end: m.index + m[0].length });
     return out;
+  }
+  /** AB (Preserve Case) ala VS Code: semua besar / semua kecil / huruf pertama besar mengikuti teks yang diganti */
+  function preserveCase(orig, repl) {
+    if (orig === orig.toUpperCase() && orig !== orig.toLowerCase()) return repl.toUpperCase();
+    if (orig === orig.toLowerCase()) return repl.toLowerCase();
+    if (orig[0] === orig[0].toUpperCase() && orig.slice(1) === orig.slice(1).toLowerCase()) return repl.charAt(0).toUpperCase() + repl.slice(1);
+    return repl.toLowerCase() === repl ? repl : repl;
+  }
+  /** teks pengganti satu kecocokan: regex mendukung $1, lalu AB bila aktif */
+  function replacement(match, query, repl, o) {
+    let r = repl;
+    if (o.regex) { try { r = match.replace(new RegExp(query, o.caseSensitive ? '' : 'i'), repl); } catch { r = repl; } } // regex tidak valid: pengganti apa adanya, sengaja
+    return o.preserve ? preserveCase(match, r) : r;
   }
 
   /** rentang sorotan cari untuk lapisan mirror: semua kecocokan 'on', yang sedang aktif 'cur' */
-  const findRanges = (text, query, cur) => findMatches(text, query).map((m, i) => ({ ...m, val: i === cur ? 'cur' : 'on' }));
+  const findRanges = (text, query, cur, o) => findMatches(text, query, o).map((m, i) => ({ ...m, val: i === cur ? 'cur' : 'on' }));
 
   const AUTO_LABEL = { basic: 'Basic', bearer: 'Bearer', digest: 'Digest', hawk: 'Hawk', jwt: 'JWT', oauth1: 'OAuth 1.0', oauth2: 'OAuth 2.0', aws: 'AWS Signature v4', apiKey: 'API Key' };
   /** header yang dibuat otomatis dari # @auth (ditampilkan `auto` di tab Headers); undefined = tidak ada */
@@ -730,11 +751,11 @@
   function replaceAll(text, hits, repl) {
     let out = '';
     let last = 0;
-    for (const h of hits) { out += text.slice(last, h.start) + repl; last = h.end; }
+    for (const h of hits) { out += text.slice(last, h.start) + (typeof repl === 'function' ? repl(text.slice(h.start, h.end)) : repl); last = h.end; }
     return out + text.slice(last);
   }
 
-  const api = { wordAt, nextOccurrence, multiEdit, replaceAll, uiBody, multipartToRows, rowsToMultipart, rowsToBatch, batchToRows, sentParts, consoleLines, scriptMenuItems, snippetSegments, autoAuthHeader, findMatches, findRanges, bodyNotice, fitTabs, xmlRanges, jsonRows, hiddenRows, foldRanges, unfold, realLines, bracketMatch, layoutGrid, bodyError, markSegments, jsonRanges, applyRanges, indentEdit, enterIndent, highlightJs, defaultScript, clampSplit, othersText, loadingState, METHODS, urlToParams, paramsToUrl, setBodyType, formToRows, rowsToForm, tokenClass, segments, completionPrefix, insertAt, lineNumbers, authForms: AUTH_FORMS, authForm, switchAuthType, isRawAuthSecret, authVariableName, parseAuthForm };
+  const api = { preserveCase, replacement, wordAt, nextOccurrence, multiEdit, replaceAll, uiBody, multipartToRows, rowsToMultipart, rowsToBatch, batchToRows, sentParts, consoleLines, scriptMenuItems, snippetSegments, autoAuthHeader, findMatches, findRanges, bodyNotice, fitTabs, xmlRanges, jsonRows, hiddenRows, foldRanges, unfold, realLines, bracketMatch, layoutGrid, bodyError, markSegments, jsonRanges, applyRanges, indentEdit, enterIndent, highlightJs, defaultScript, clampSplit, othersText, loadingState, METHODS, urlToParams, paramsToUrl, setBodyType, formToRows, rowsToForm, tokenClass, segments, completionPrefix, insertAt, lineNumbers, authForms: AUTH_FORMS, authForm, switchAuthType, isRawAuthSecret, authVariableName, parseAuthForm };
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (typeof acquireVsCodeApi !== 'function') return;
 
@@ -962,6 +983,7 @@
   }
 
   let bodyQuery = ''; // kueri find bar body (kosong = tidak ada sorotan)
+  const bodyOpts = { caseSensitive: false, word: false, regex: false, preserve: false }; // toggle Aa / ab / .* / AB find bar body
   let multi = []; // seleksi Ctrl+D di body (>= 2 = mode multi-seleksi; yang terakhir = seleksi asli textarea)
   let bodyAt = 0;
   // ---------- lapisan mirror: teks field transparan, token digambar di bawahnya (caret, seleksi, paste tetap normal) ----------
@@ -1013,7 +1035,7 @@
     // shortcut: warna JSON / XML hanya untuk body <= 200 KB, lebih besar teks polos (mirror tiap ketikan)
     if (input.id === 'bodyText' && req && ['json', 'xml'].includes(req.bodyType) && input.value.length <= 200000) segs = applyRanges(segs, req.bodyType === 'xml' ? xmlRanges(input.value) : jsonRanges(input.value), 'j');
     if (err) segs = markSegments(segs, err.start, err.end);
-    if (input.id === 'bodyText' && bodyQuery) segs = applyRanges(segs, findRanges(input.value, bodyQuery, bodyAt), 'find');
+    if (input.id === 'bodyText' && bodyQuery) segs = applyRanges(segs, findRanges(input.value, bodyQuery, bodyAt, bodyOpts), 'find');
     if (input.id === 'bodyText' && multi.length > 1) {
       segs = applyRanges(segs, multi.map((r) => (r.start < r.end ? { start: r.start, end: r.end, val: 'sel' } : { start: r.start, end: Math.min(r.start + 1, input.value.length), val: 'caret' })).filter((r) => r.end > r.start), 'mc');
     }
@@ -1349,7 +1371,7 @@
   function runBodyFind(jump) {
     const t = $('bodyText');
     bodyQuery = $('bodyFindInput').value;
-    const hits = findMatches(t.value, bodyQuery);
+    const hits = findMatches(t.value, bodyQuery, bodyOpts);
     if (bodyAt >= hits.length) bodyAt = 0;
     $('bodyFindCount').textContent = hits.length ? `${bodyAt + 1} / ${hits.length}` : (bodyQuery ? 'No results' : '');
     paint(t, t._mirror);
@@ -1361,7 +1383,7 @@
     t.scrollTop = Math.max(0, line * (parseFloat(getComputedStyle(t).lineHeight) || 20) - t.clientHeight / 2);
   }
   const stepBodyFind = (d) => {
-    const n = findMatches($('bodyText').value, bodyQuery).length;
+    const n = findMatches($('bodyText').value, bodyQuery, bodyOpts).length;
     if (!n) return;
     bodyAt = (bodyAt + d + n) % n;
     runBodyFind(true);
@@ -1401,25 +1423,41 @@
   };
   function replaceOne() {
     const t = $('bodyText');
-    const hit = findMatches(t.value, bodyQuery)[bodyAt];
+    const hit = findMatches(t.value, bodyQuery, bodyOpts)[bodyAt];
     if (!hit) return;
     t.focus();
     t.setSelectionRange(hit.start, hit.end);
-    document.execCommand('insertText', false, $('bodyReplInput').value);
+    document.execCommand('insertText', false, replacement(t.value.slice(hit.start, hit.end), bodyQuery, $('bodyReplInput').value, bodyOpts));
     runBodyFind(true); // kecocokan berikutnya kini di index yang sama
     $('bodyReplInput').focus();
   }
   function replaceEvery() {
     const t = $('bodyText');
-    const hits = findMatches(t.value, bodyQuery);
+    const hits = findMatches(t.value, bodyQuery, bodyOpts);
     if (!hits.length) return;
     t.focus();
     t.setSelectionRange(0, t.value.length);
-    document.execCommand('insertText', false, replaceAll(t.value, hits, $('bodyReplInput').value));
+    const repl = $('bodyReplInput').value;
+    document.execCommand('insertText', false, replaceAll(t.value, hits, (m) => replacement(m, bodyQuery, repl, bodyOpts)));
     bodyAt = 0;
     runBodyFind(false);
     $('bodyReplInput').focus();
   }
+  // toggle Aa / ab / .* / AB (klik atau Alt+C / Alt+W / Alt+R / Alt+P seperti VS Code)
+  const FIND_OPTS = { bodyCase: ['caseSensitive', 'c'], bodyWord: ['word', 'w'], bodyRegex: ['regex', 'r'], bodyPreserve: ['preserve', 'p'] };
+  const flipOpt = (id) => {
+    const [key] = FIND_OPTS[id];
+    bodyOpts[key] = !bodyOpts[key];
+    $(id).setAttribute('aria-pressed', String(bodyOpts[key]));
+    bodyAt = 0;
+    runBodyFind(false);
+  };
+  for (const id of Object.keys(FIND_OPTS)) $(id).onclick = () => flipOpt(id);
+  $('bodyFindBar').addEventListener('keydown', (e) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey) return;
+    const id = Object.keys(FIND_OPTS).find((k) => FIND_OPTS[k][1] === e.key.toLowerCase());
+    if (id) { e.preventDefault(); flipOpt(id); }
+  });
   $('bodyRepl').onclick = replaceOne;
   $('bodyReplAll').onclick = replaceEvery;
   $('bodyReplInput').onkeydown = (e) => {
