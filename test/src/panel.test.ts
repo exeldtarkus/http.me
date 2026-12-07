@@ -967,3 +967,19 @@ test('fix: baris Replace tersembunyi sampai chevron diklik ([hidden] menang atas
   assert.ok(flex > 0 && hid > flex, 'aturan [hidden] sesudah .frow');
   assert.match(html, /#bodyReplToggle \{ align-self: stretch;/, 'chevron setinggi kotak (ala VS Code)');
 });
+
+test('Actual Request: body JSON / XML berwarna (segmen jx-*), tipe lain teks polos; tombol Copy body', () => {
+  const p = panel as unknown as { codeSegs(text: string, type: string): { text: string; j?: string }[] };
+  const segs = p.codeSegs('{"a": 1, "b": "x"}', 'json');
+  assert.equal(segs.map((s) => s.text).join(''), '{"a": 1, "b": "x"}');
+  assert.deepEqual(segs.filter((s) => s.j).map((s) => `${s.text}:${s.j}`), ['"a":k', '1:n', '"b":k', '"x":s']);
+  assert.ok(p.codeSegs('<a>1</a>', 'xml').some((s) => s.j), 'xml');
+  assert.deepEqual(p.codeSegs('a=1', 'urlencoded'), [{ text: 'a=1' }]);
+  const dir = join(__dirname, '..', '..', '..', 'media', 'webview');
+  const html = require('node:fs').readFileSync(join(dir, 'panel.html'), 'utf8') as string;
+  const js = require('node:fs').readFileSync(join(dir, 'panel.js'), 'utf8') as string;
+  assert.match(html, /<button class="icon-btn" id="sentCopy" type="button" title="Copy request body"[^>]*hidden>/);
+  assert.match(js, /post\(\{ type: 'copyText', text: s\.body, what: 'Request body' \}\)/);
+  const host = require('node:fs').readFileSync(join(__dirname, '..', '..', '..', 'src', 'httpEditor.ts'), 'utf8') as string;
+  assert.equal(host.match(/m\.type === 'copyText'/g)?.length, 2, 'panel request & panel output');
+});

@@ -118,6 +118,12 @@ async function copyBody(s: DocState, text: string): Promise<void> {
   void vscode.window.showInformationMessage('Response body copied to the clipboard.');
 }
 
+/** Copy dari webview (mis. body Actual Request): teks apa adanya + notifikasi */
+async function copyText(text: string, what: unknown): Promise<void> {
+  await vscode.env.clipboard.writeText(text);
+  void vscode.window.showInformationMessage(`${typeof what === 'string' && what ? what : 'Text'} copied to the clipboard.`);
+}
+
 /** tab per request file multi-request: label + status Send terakhir; [] bila file hanya 1 request */
 function blockTabs(text: string, uri: string): { label: string; method: string; text: string; cls: string }[] {
   const blocks = splitBlocks(text);
@@ -149,7 +155,7 @@ const outputProvider: vscode.WebviewViewProvider = {
     view.webview.options = { enableScripts: true };
     view.webview.html = webviewPage('panel', { cspSource: view.webview.cspSource, nonce: randomBytes(16).toString('base64') });
     view.onDidDispose(() => { if (output.view === view) output.view = undefined; });
-    view.webview.onDidReceiveMessage(async (m: { type?: string; layout?: unknown; text?: unknown; index?: unknown }) => {
+    view.webview.onDidReceiveMessage(async (m: { type?: string; layout?: unknown; text?: unknown; what?: unknown; index?: unknown }) => {
       const s = output.key === undefined ? undefined : docs.get(output.key);
       try {
         if (m.type === 'ready') {
@@ -162,6 +168,7 @@ const outputProvider: vscode.WebviewViewProvider = {
         else if (m.type === 'cancel' && output.key !== undefined) runner.cancel(output.key);
         else if (m.type === 'showRunning') await vscode.commands.executeCommand('httpme.showRunning');
         else if (m.type === 'copyBody' && s && typeof m.text === 'string') await copyBody(s, m.text);
+        else if (m.type === 'copyText' && typeof m.text === 'string') await copyText(m.text, m.what);
         else if (m.type === 'openBody' && s) await openBody(s);
         else if (m.type === 'saveBody' && s) await saveBody(s);
       } catch (e) {
@@ -864,7 +871,7 @@ function resolve(doc: vscode.TextDocument, panel: vscode.WebviewPanel): void {
     attachBackBar(panel, () => backKey(doc.uri)),
     onRunnerChange(postOthers),
     onRunnerChange(postBlocks),
-    panel.webview.onDidReceiveMessage(async (m: ScriptsMessage & { req?: unknown; name?: unknown; env?: unknown; key?: unknown; value?: unknown; layout?: unknown; message?: unknown; index?: unknown; opts?: unknown; id?: unknown }) => {
+    panel.webview.onDidReceiveMessage(async (m: ScriptsMessage & { req?: unknown; name?: unknown; env?: unknown; key?: unknown; value?: unknown; layout?: unknown; message?: unknown; index?: unknown; opts?: unknown; id?: unknown; what?: unknown }) => {
       try {
         if (await handleScriptsMessage(doc, m, postMsg)) return;
         if (await handleAuthMessage(doc, m, postMsg)) return;
@@ -916,6 +923,7 @@ function resolve(doc: vscode.TextDocument, panel: vscode.WebviewPanel): void {
           else await saveScripts(doc, true); // script rantai yang berubah + .http
         }
         else if (m.type === 'copyBody' && typeof m.text === 'string') await copyBody(cur(), m.text);
+        else if (m.type === 'copyText' && typeof m.text === 'string') await copyText(m.text, m.what);
         else if (m.type === 'layout' && isLayout(m.layout)) await setLayout(m.layout);
         else if (m.type === 'warn' && typeof m.message === 'string') void vscode.window.showWarningMessage(m.message);
         else if (m.type === 'beautify') {

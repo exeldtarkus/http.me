@@ -708,6 +708,11 @@
     return [use, 'Delete file…'];
   }
 
+  /** segmen berwarna untuk teks kode (Actual Request body): JSON / XML pakai pewarna editor body; > 200 KB teks polos */
+  function codeSegs(text, type) {
+    if ((type !== 'json' && type !== 'xml') || text.length > 200000) return [{ text }];
+    return applyRanges([{ text }], type === 'xml' ? xmlRanges(text) : jsonRanges(text), 'j');
+  }
   /** tab Actual Request: query URL sebagai params, jenis body dari Content-Type */
   function sentParts(s) {
     let params = [];
@@ -772,7 +777,7 @@
     return out + text.slice(last);
   }
 
-  const api = { wsMarks, wsHtml, preserveCase, replacement, wordAt, nextOccurrence, multiEdit, replaceAll, uiBody, multipartToRows, rowsToMultipart, rowsToBatch, batchToRows, sentParts, consoleLines, scriptMenuItems, snippetSegments, autoAuthHeader, findMatches, findRanges, bodyNotice, fitTabs, xmlRanges, jsonRows, hiddenRows, foldRanges, unfold, realLines, bracketMatch, layoutGrid, bodyError, markSegments, jsonRanges, applyRanges, indentEdit, enterIndent, highlightJs, defaultScript, clampSplit, othersText, loadingState, METHODS, urlToParams, paramsToUrl, setBodyType, formToRows, rowsToForm, tokenClass, segments, completionPrefix, insertAt, lineNumbers, authForms: AUTH_FORMS, authForm, switchAuthType, isRawAuthSecret, authVariableName, parseAuthForm };
+  const api = { codeSegs, wsMarks, wsHtml, preserveCase, replacement, wordAt, nextOccurrence, multiEdit, replaceAll, uiBody, multipartToRows, rowsToMultipart, rowsToBatch, batchToRows, sentParts, consoleLines, scriptMenuItems, snippetSegments, autoAuthHeader, findMatches, findRanges, bodyNotice, fitTabs, xmlRanges, jsonRows, hiddenRows, foldRanges, unfold, realLines, bracketMatch, layoutGrid, bodyError, markSegments, jsonRanges, applyRanges, indentEdit, enterIndent, highlightJs, defaultScript, clampSplit, othersText, loadingState, METHODS, urlToParams, paramsToUrl, setBodyType, formToRows, rowsToForm, tokenClass, segments, completionPrefix, insertAt, lineNumbers, authForms: AUTH_FORMS, authForm, switchAuthType, isRawAuthSecret, authVariableName, parseAuthForm };
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (typeof acquireVsCodeApi !== 'function') return;
 
@@ -2110,6 +2115,7 @@
     if (!s) {
       $('sentUrl').replaceChildren(el('span', { className: 'sent-empty', textContent: 'Send the request to see what was sent.' }));
       $('sentType').hidden = true;
+      $('sentCopy').hidden = true;
       $('sentBox').replaceChildren();
       return;
     }
@@ -2121,8 +2127,10 @@
     const empty = () => el('div', { className: 'sent-empty', textContent: 'No data' });
     const box = sentTab === 'header' ? (s.headers.length ? [table(s.headers)] : [empty()])
       : sentTab === 'params' ? (parts.params.length ? [table(parts.params)] : [empty()])
-      : s.body || s.note ? [...(s.note ? [el('p', { className: 'note', textContent: s.note })] : []), ...(s.body ? [el('pre', { textContent: s.body })] : [])] : [empty()];
+      : s.body || s.note ? [...(s.note ? [el('p', { className: 'note', textContent: s.note })] : []), ...(s.body ? [el('pre', {}, codeSegs(s.body, parts.type).map((g) => (g.j ? el('span', { className: `jx-${g.j}`, textContent: g.text }) : g.text)))] : [])] : [empty()];
     $('sentBox').replaceChildren(...box);
+    $('sentCopy').hidden = sentTab !== 'body' || !s.body;
+    $('sentCopy').onclick = () => post({ type: 'copyText', text: s.body, what: 'Request body' });
   }
   for (const b of $('sentTabs').querySelectorAll('button')) b.onclick = () => { sentTab = b.dataset.s; renderSent(lastSentView); };
   let lastSentView;

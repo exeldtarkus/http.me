@@ -487,6 +487,7 @@
   .seg button { padding: 4px 10px; border: 0; border-radius: 4px; background: none; color: var(--muted); font-size: 12px; }
   .seg button.on { background: var(--hover); color: var(--fg); }
   .sent-type { font-size: 12px; color: var(--muted); }
+  #sentCopy { margin-left: auto; }
   .sent-type b { margin-left: 6px; padding: 2px 6px; border-radius: 4px; background: var(--soft); color: var(--vscode-textLink-foreground, var(--focus)); font-weight: 400; }
   .sent-box { border: 1px solid var(--line); border-radius: 6px; overflow: auto; }
   .sent-box table.kv { margin: 0; }
@@ -659,7 +660,7 @@
       <p class="sent-h">Request URL</p>
       <div class="sent-url" id="sentUrl"></div>
       <p class="sent-h">Request</p>
-      <div class="sent-bar"><div class="seg" id="sentTabs" role="tablist" aria-label="Actual request part"><button type="button" data-s="header" class="on">header</button><button type="button" data-s="params">params</button><button type="button" data-s="body">body</button></div><span class="sent-type" id="sentType" hidden></span></div>
+      <div class="sent-bar"><div class="seg" id="sentTabs" role="tablist" aria-label="Actual request part"><button type="button" data-s="header" class="on">header</button><button type="button" data-s="params">params</button><button type="button" data-s="body">body</button></div><span class="sent-type" id="sentType" hidden></span><button class="icon-btn" id="sentCopy" type="button" title="Copy request body" aria-label="Copy request body" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="9" rx="1"/><path d="M3.5 10.5h-1v-8a1 1 0 0 1 1-1h7v1"/></svg></button></div>
       <div class="sent-box" id="sentBox"></div>
     </div>
     <div class="pane" id="r-rconsole" hidden><pre class="code console" id="console"></pre><p class="note" id="consoleNone">No console output.</p></div>
