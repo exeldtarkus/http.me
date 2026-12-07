@@ -737,3 +737,27 @@ test('klik kanan item Runs in order: Remove / Don\'t use / Use again / Delete fi
   assert.deepEqual(p.scriptMenuItems({ source: 'own', exists: false }), []);
   assert.deepEqual(p.scriptMenuItems({ source: 'inline', exists: true }), []);
 });
+
+test('Console: error kirim ikut tampil (mis. ECONNREFUSED), tiap baris diberi jam Send', () => {
+  const p = panel as unknown as { consoleLines(view: unknown): { level: string; text: string; time: string }[] };
+  const at = new Date(2026, 11, 7, 14, 5, 52).getTime();
+  assert.deepEqual(p.consoleLines({ kind: 'error', message: 'connect ECONNREFUSED 127.0.0.1:8081', at }), [{ level: 'error', text: 'connect ECONNREFUSED 127.0.0.1:8081', time: '14:05:52' }]);
+  assert.deepEqual(p.consoleLines({ kind: 'response', at, scripts: { tests: [], console: [{ level: 'log', text: 'hi' }] } }), [{ level: 'log', text: 'hi', time: '14:05:52' }]);
+  assert.deepEqual(p.consoleLines({ kind: 'error', message: 'x', at, scripts: { tests: [], console: [], error: 'x' } }), [{ level: 'error', text: 'x', time: '14:05:52' }], 'pesan gagal script tidak dobel');
+  assert.deepEqual(p.consoleLines(undefined), []);
+});
+
+test('tab Actual Request di response', () => {
+  const html = require('node:fs').readFileSync(join(__dirname, '..', '..', '..', 'media', 'webview', 'panel.html'), 'utf8') as string;
+  assert.match(html, /<button type="button" data-r="rsent">Actual Request<span class="n" id="nSent"><\/span><\/button>\s*<button type="button" data-r="rconsole">/);
+  assert.match(html, /<div class="pane" id="r-rsent" hidden>[\s\S]*Request URL[\s\S]*id="sentUrl"[\s\S]*id="sentTabs"[\s\S]*data-s="header"[\s\S]*data-s="params"[\s\S]*data-s="body"/);
+});
+
+test('Actual Request: params dari query URL, Type body dari Content-Type', () => {
+  const p = panel as unknown as { sentParts(s: unknown): { params: [string, string][]; type: string } };
+  assert.deepEqual(p.sentParts({ method: 'GET', url: 'http://x/a?q=1&b=two%20words', headers: [] }), { params: [['q', '1'], ['b', 'two words']], type: 'none' });
+  const t = (ct: string) => p.sentParts({ method: 'POST', url: 'http://x', headers: [['content-type', ct]], body: 'x' }).type;
+  assert.deepEqual(['application/json', 'application/xml', 'multipart/form-data; boundary=b', 'application/x-www-form-urlencoded', 'text/plain'].map(t), ['json', 'xml', 'form-data', 'urlencoded', 'raw']);
+  assert.equal(p.sentParts({ method: 'PUT', url: 'u', headers: [], note: 'Binary body (3 B)' }).type, 'binary');
+  assert.deepEqual(p.sentParts({ method: 'GET', url: '{{bad url', headers: [] }).params, [], 'URL tidak valid: tanpa params');
+});

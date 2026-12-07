@@ -607,7 +607,26 @@
     return [use, 'Delete file…'];
   }
 
-  const api = { scriptMenuItems, snippetSegments, autoAuthHeader, findMatches, findRanges, bodyNotice, fitTabs, xmlRanges, jsonRows, hiddenRows, foldRanges, unfold, realLines, bracketMatch, layoutGrid, bodyError, markSegments, jsonRanges, applyRanges, indentEdit, enterIndent, highlightJs, defaultScript, clampSplit, othersText, loadingState, METHODS, urlToParams, paramsToUrl, setBodyType, formToRows, rowsToForm, tokenClass, segments, completionPrefix, insertAt, lineNumbers, authForms: AUTH_FORMS, authForm, switchAuthType, isRawAuthSecret, authVariableName, parseAuthForm };
+  /** tab Actual Request: query URL sebagai params, jenis body dari Content-Type */
+  function sentParts(s) {
+    let params = [];
+    try { params = [...new URL(s.url).searchParams]; } catch { params = []; } // URL tidak valid (variable gagal diganti): tanpa params, sengaja
+    const ct = ((s.headers.find(([k]) => k.toLowerCase() === 'content-type') || [])[1] || '').toLowerCase();
+    const type = s.note && /^Binary|^Body streamed/.test(s.note) ? 'binary' : !s.body ? 'none' : /json/.test(ct) ? 'json' : /xml/.test(ct) ? 'xml'
+      : /multipart\/form-data/.test(ct) ? 'form-data' : /x-www-form-urlencoded/.test(ct) ? 'urlencoded' : 'raw';
+    return { params, type };
+  }
+  const clock = (ms) => new Date(ms).toTimeString().slice(0, 8);
+  /** tab Console: output script + error kirim (sekali), diberi jam Send */
+  function consoleLines(view) {
+    if (!view) return [];
+    const time = view.at ? clock(view.at) : '';
+    const lines = ((view.scripts && view.scripts.console) || []).map((l) => ({ level: l.level, text: l.text, time }));
+    if (view.kind === 'error' && view.message) lines.push({ level: 'error', text: view.message, time });
+    return lines;
+  }
+
+  const api = { sentParts, consoleLines, scriptMenuItems, snippetSegments, autoAuthHeader, findMatches, findRanges, bodyNotice, fitTabs, xmlRanges, jsonRows, hiddenRows, foldRanges, unfold, realLines, bracketMatch, layoutGrid, bodyError, markSegments, jsonRanges, applyRanges, indentEdit, enterIndent, highlightJs, defaultScript, clampSplit, othersText, loadingState, METHODS, urlToParams, paramsToUrl, setBodyType, formToRows, rowsToForm, tokenClass, segments, completionPrefix, insertAt, lineNumbers, authForms: AUTH_FORMS, authForm, switchAuthType, isRawAuthSecret, authVariableName, parseAuthForm };
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (typeof acquireVsCodeApi !== 'function') return;
 
@@ -1749,7 +1768,32 @@
   window.addEventListener('blur', scFlush);
 
   /** tab Tests & Console response: hasil script pre / post */
+  let sentTab = 'header';
+  function renderSent(view) {
+    const s = view && view.sent;
+    $('nSent').textContent = s ? '•' : '';
+    for (const b of $('sentTabs').querySelectorAll('button')) b.classList.toggle('on', b.dataset.s === sentTab);
+    if (!s) {
+      $('sentUrl').replaceChildren(el('span', { className: 'sent-empty', textContent: 'Send the request to see what was sent.' }));
+      $('sentType').hidden = true;
+      $('sentBox').replaceChildren();
+      return;
+    }
+    const parts = sentParts(s);
+    $('sentUrl').replaceChildren(el('span', { className: `rb-m m-${s.method}`, textContent: s.method }), el('span', { textContent: s.url }));
+    $('sentType').hidden = sentTab !== 'body';
+    $('sentType').replaceChildren('Type:', el('b', { textContent: parts.type }));
+    const table = (rows) => el('table', { className: 'kv' }, [el('tbody', {}, rows.map(([k, v]) => el('tr', {}, [el('td', { textContent: k }), el('td', { textContent: v })])))]);
+    const empty = () => el('div', { className: 'sent-empty', textContent: 'No data' });
+    const box = sentTab === 'header' ? (s.headers.length ? [table(s.headers)] : [empty()])
+      : sentTab === 'params' ? (parts.params.length ? [table(parts.params)] : [empty()])
+      : s.body || s.note ? [...(s.note ? [el('p', { className: 'note', textContent: s.note })] : []), ...(s.body ? [el('pre', { textContent: s.body })] : [])] : [empty()];
+    $('sentBox').replaceChildren(...box);
+  }
+  for (const b of $('sentTabs').querySelectorAll('button')) b.onclick = () => { sentTab = b.dataset.s; renderSent(lastSentView); };
+  let lastSentView;
   function renderTests(view) {
+    lastSentView = view;
     const sc = view && view.scripts;
     const tests = (sc && sc.tests) || [];
     const lines = (sc && sc.console) || [];
@@ -1763,9 +1807,11 @@
       ...(t.error ? [el('div', { className: 'why', textContent: t.error })] : []),
     ])));
     $('testsNone').hidden = tests.length > 0 || !!(sc && sc.error);
-    $('nConsole').textContent = lines.length ? String(lines.length) : '';
-    $('console').replaceChildren(...lines.map((l) => el('div', { className: l.level, textContent: l.text })));
-    $('consoleNone').hidden = lines.length > 0;
+    const cl = consoleLines(view);
+    $('nConsole').textContent = cl.length ? String(cl.length) : '';
+    $('console').replaceChildren(...cl.map((l) => el('div', { className: l.level }, [...(l.time ? [el('span', { className: 't', textContent: l.time })] : []), l.text])));
+    $('consoleNone').hidden = cl.length > 0;
+    renderSent(view);
   }
 
   // ---- layout response (single / two pane / panel bawah) + batas yang bisa di-drag; ukuran disimpan di state webview ----

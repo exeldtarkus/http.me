@@ -1,7 +1,7 @@
 // tampilan response untuk panel (tanpa vscode): status, waktu, ukuran, body JSON pretty + warna, header
 import { parseSetCookie } from './cookieJar';
 import { esc } from './webviewPage';
-import { allowedMethods, MAX_BODY_MEMORY, type HttpResponse } from './http';
+import { allowedMethods, MAX_BODY_MEMORY, type HttpRequest, type HttpResponse } from './http';
 
 export type ResponseView = {
   status: string; statusClass: string; time: string; size: string;
@@ -185,4 +185,23 @@ export function tabStatus(v: { kind: string; status?: string; statusClass?: stri
   if (v.kind === 'running' || v.kind === 'queued') return { text: '…', cls: 'run' };
   if (v.kind === 'response') return { text: (v.status ?? '').split(' ')[0], cls: v.statusClass ?? '' };
   return v.kind === 'error' ? { text: 'Error', cls: 'st-5' } : { text: 'Cancelled', cls: 'st-1' };
+}
+
+/** tab Actual Request: request yang benar-benar dikirim (sesudah {{var}}, script pre, auth) */
+export type SentView = { method: string; url: string; headers: [string, string][]; body?: string; note?: string };
+const SENT_MAX = 64 * 1024;
+
+/** mask = penyamar secret; cookie = header Cookie dari jar (nilai disamarkan, nama tetap) */
+export function sentView(r: HttpRequest, mask: (s: string) => string, cookie?: string): SentView {
+  const headers = r.headers.map(([k, v]): [string, string] => [k, mask(v)]);
+  if (cookie) headers.push(['Cookie', cookie.split(/;\s*/).map((c) => `${c.split('=')[0]}=***`).join('; ')]);
+  const v: SentView = { method: r.method, url: mask(r.url), headers };
+  const b = r.body;
+  if (typeof b === 'string') {
+    if (b.length > SENT_MAX) return { ...v, body: mask(b.slice(0, SENT_MAX)), note: `Showing the first ${formatSize(SENT_MAX)} of ${formatSize(b.length)}` };
+    return b ? { ...v, body: mask(b) } : v;
+  }
+  if (Buffer.isBuffer(b)) return { ...v, note: `Binary body (${formatSize(b.length)})` };
+  if (b) return { ...v, note: `Body streamed from file (${formatSize(b.length)})` };
+  return v;
 }

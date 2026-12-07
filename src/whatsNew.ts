@@ -7,6 +7,8 @@ export type Release = { version: string; date: string; items: ReleaseItem[] };
 export const RELEASES: Release[] = [
   {
     version: '1.2.6', date: '2026-12-07', items: [
+      { kind: 'new', title: 'Actual Request tab in the response', detail: 'Shows the request exactly as it was sent, after variables, Before request scripts and Authorization: the method and URL, then the headers, query params and body (with its type). Secrets and cookie values are masked.' },
+      { kind: 'improved', title: 'Console shows send errors with the time', detail: 'Errors such as connect ECONNREFUSED now appear in the Console tab next to the script output, each line with the time of the Send.' },
       { kind: 'new', title: 'Right-click a script in Runs in order', detail: "Don't use for this request skips a folder script or the request's own script for this request only (written as # @skip-script in the .http file; Use for this request turns it back on). Remove from this request drops a < line, and Delete file… moves the script to the trash." },
       { kind: 'new', title: 'Rename or delete a request from its tab', detail: 'Right-click a request tab in a .http file with several requests and choose Rename… (sets the ### title) or Delete.' },
       { kind: 'new', title: 'Add another request to the same .http file', detail: 'The + button in the request panel toolbar adds a new request (### Request N) at the end of the file and opens it. With two or more requests the file shows request tabs and Send All.' },

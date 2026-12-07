@@ -23,7 +23,7 @@ import { importCurl, quickRequest } from './curl';
 import { defaultFileName } from './sidebarModel';
 import { dropKeepIfUsed, requestFileName } from './store';
 import { RequestError, resolveTimeoutMs, send } from './http';
-import { responseView, tabStatus, type ResponseView } from './response';
+import { responseView, sentView, tabStatus, type ResponseView, type SentView } from './response';
 import { createRunner } from './runner';
 import { historyRequestText, historyView, type HistoryEntry, type HistoryResponse } from './history';
 import { stageText, type Stage } from './runningStatus';
@@ -45,8 +45,8 @@ export type ScriptsView = { tests: ChainResult['tests']; console: ChainResult['c
 type View =
   | { kind: 'queued'; label: string; position: string }
   | { kind: 'running'; label: string; /** tahap: Running pre-request.js / Following redirect 2/10 … */ stage?: string }
-  | ({ kind: 'response'; scripts?: ScriptsView } & ResponseView)
-  | { kind: 'error'; message: string; scripts?: ScriptsView }
+  | ({ kind: 'response'; scripts?: ScriptsView; /** tab Actual Request */ sent?: SentView; /** jam selesai (Console) */ at?: number } & ResponseView)
+  | { kind: 'error'; message: string; scripts?: ScriptsView; sent?: SentView; at?: number }
   | { kind: 'cancelled' };
 type DocState = {
   /** panel http.me yang menampilkan state ini (hanya untuk key = uri file 1 request) */ panels: Set<vscode.WebviewPanel>; view?: View;
@@ -670,6 +670,7 @@ async function sendRequest(doc: vscode.TextDocument, key: string, original: Pars
   s.token = token;
   s.view = { kind: 'queued', label, position: 'Queued' };
   let view: View;
+  let sent: SentView | undefined;
   try {
     const res = await runner.run(key, label, async (signal) => {
       const setStage = (st: Stage) => { if (s.token === token && !signal.aborted) { s.view = { kind: 'running', label, stage: stageText(st) }; postView(s); } };
@@ -733,6 +734,7 @@ async function sendRequest(doc: vscode.TextDocument, key: string, original: Pars
         r = { ...r, body: await multipartBody(r.body, r.headers.find(([n]) => n.toLowerCase() === 'content-type')![1], (p) => bodyFilePath(doc, p)) };
       }
       const cookies = await session?.cookies(parsed);
+      sent = sentView(r, (v) => maskValues(v, secrets), URL.canParse(r.url) ? cookies?.get(new URL(r.url)) : undefined);
       const sendOnce = (req: typeof r) => send(req, {
         signal, bodyFile: bodyPath(key), followRedirects: parsed.followRedirects, insecure: parsed.insecure, cookies,
         onRedirect: (n) => setStage({ kind: 'redirect', n }),
@@ -764,6 +766,7 @@ async function sendRequest(doc: vscode.TextDocument, key: string, original: Pars
       view = { kind: 'error', message: maskValues(errMsg(e), secrets), ...(hasScripts() ? { scripts } : {}) };
     }
   }
+  if (view.kind === 'response' || view.kind === 'error') view = { ...view, at: Date.now(), ...(sent ? { sent } : {}) };
   // History: request asli ({{var}} belum diganti), hasil ringkas
   const block = /#(\d+)$/.exec(key);
   historyHook?.({

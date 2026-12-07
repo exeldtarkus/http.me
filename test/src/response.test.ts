@@ -135,3 +135,16 @@ test('review R41: tabStatus = status ringkas untuk tab response per request', ()
   assert.deepEqual(tabStatus({ kind: 'error' }), { text: 'Error', cls: 'st-5' });
   assert.deepEqual(tabStatus({ kind: 'cancelled' }), { text: 'Cancelled', cls: 'st-1' });
 });
+
+import { sentView } from '../../src/response';
+test('sentView: tab Actual Request = request yang dikirim (secret di-mask, Cookie nilai di-mask, body besar dipotong, file / biner hanya ukuran)', () => {
+  const mask = (s: string) => s.replace(/s3cret/g, '***');
+  const v = sentView({ method: 'POST', url: 'http://x/a?k=s3cret', headers: [['Authorization', 'Bearer s3cret'], ['Content-Type', 'application/json']], body: '{"p":"s3cret"}' }, mask, 'sid=abc; theme=dark');
+  assert.deepEqual(v, { method: 'POST', url: 'http://x/a?k=***', headers: [['Authorization', 'Bearer ***'], ['Content-Type', 'application/json'], ['Cookie', 'sid=***; theme=***']], body: '{"p":"***"}' });
+  assert.deepEqual(sentView({ method: 'GET', url: 'http://x', headers: [] }, mask), { method: 'GET', url: 'http://x', headers: [] });
+  assert.equal(sentView({ method: 'PUT', url: 'u', headers: [], body: Buffer.from([1, 2, 3]) }, mask).note, 'Binary body (3 B)');
+  assert.equal(sentView({ method: 'PUT', url: 'u', headers: [], body: { length: 2048, stream: async function* () { /* kosong */ } } }, mask).note, 'Body streamed from file (2.0 KB)');
+  const big = sentView({ method: 'POST', url: 'u', headers: [], body: 'a'.repeat(70 * 1024) }, mask);
+  assert.equal(big.body!.length, 64 * 1024);
+  assert.equal(big.note, 'Showing the first 64.0 KB of 70.0 KB');
+});
