@@ -78,7 +78,7 @@ export type HttpmeApi = {
 };
 async function scriptsCall(uri: vscode.Uri, m: ScriptsMessage): Promise<unknown[]> {
   const out: unknown[] = [];
-  await handleScriptsMessage(await vscode.workspace.openTextDocument(uri), m, (x) => out.push(x));
+  await handleScriptsMessage(await vscode.workspace.openTextDocument(uri), m, (x) => out.push(x), typeof m.index === 'number' ? m.index : 0);
   return out;
 }
 async function authCall(uri: vscode.Uri, m: Record<string, unknown>): Promise<unknown[]> {

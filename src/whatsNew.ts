@@ -6,6 +6,11 @@ export type Release = { version: string; date: string; items: ReleaseItem[] };
 /** catatan rilis halaman What's New, terbaru di atas; wajib ada entri baru tiap rilis MINOR */
 export const RELEASES: Release[] = [
   {
+    version: '1.2.7', date: '2026-12-07', items: [
+      { kind: 'improved', title: 'Scripts work in .http files with several requests', detail: 'The Scripts tab now edits the request tab that is selected: Add script, Remove, reorder, Don\'t use and Delete file change only that request, and shared @variables at the top of the file stay as they are. The <name>.pre-request.js / .post-response.js file next to the .http runs for every request in it and is labelled "This file".' },
+    ],
+  },
+  {
     version: '1.2.6', date: '2026-12-07', items: [
       { kind: 'improved', title: 'Whitespace is visible in request and response bodies', detail: 'Like VS Code: indentation, runs of spaces and tabs show faint dots, and spaces at the end of a line are marked red. Works for every body format; copying the text is not affected.' },
       { kind: 'new', title: 'Ctrl+D in the body editor', detail: 'Like Add Selection to Next Find Match in VS Code: the first Ctrl+D selects the word at the cursor, each next Ctrl+D adds the next match. Typing, Backspace and Delete then change every selection at once. Escape, an arrow key or a click goes back to one cursor.' },

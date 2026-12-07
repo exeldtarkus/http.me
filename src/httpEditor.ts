@@ -860,10 +860,10 @@ function resolve(doc: vscode.TextDocument, panel: vscode.WebviewPanel): void {
   /** tab Scripts: state ulang (urutan, ● belum disimpan) digabung tiap 200 ms */
   const refreshScripts = () => {
     clearTimeout(scriptsTimer);
-    scriptsTimer = setTimeout(() => void scriptsState(doc).then(postMsg, (e) => log().error(errorLine('requestEditor.scriptsState', e))), 200);
+    scriptsTimer = setTimeout(() => void scriptsState(doc, active).then(postMsg, (e) => log().error(errorLine('requestEditor.scriptsState', e))), 200);
   };
   const picker = {
-    pick: (index: number) => { active = index; postState(); if (getLayout() === 'panel' && cur().view) showInOutput(activeKey()); },
+    pick: (index: number) => { active = index; postState(); refreshScripts(); if (getLayout() === 'panel' && cur().view) showInOutput(activeKey()); },
     get: () => active,
   };
   blockPickers.set(doc.uri.toString(), picker);
@@ -873,7 +873,7 @@ function resolve(doc: vscode.TextDocument, panel: vscode.WebviewPanel): void {
     onRunnerChange(postBlocks),
     panel.webview.onDidReceiveMessage(async (m: ScriptsMessage & { req?: unknown; name?: unknown; env?: unknown; key?: unknown; value?: unknown; layout?: unknown; message?: unknown; index?: unknown; opts?: unknown; id?: unknown; what?: unknown }) => {
       try {
-        if (await handleScriptsMessage(doc, m, postMsg)) return;
+        if (await handleScriptsMessage(doc, m, postMsg, active)) return;
         if (await handleAuthMessage(doc, m, postMsg)) return;
         if (m.type === 'oauth2Token' || m.type === 'oauth2Clear') return await handleOAuth(doc, m.type, m.index, postMsg);
         if (m.type === 'snippet' || m.type === 'copySnippet') return await handleSnippet(doc, m.type, m.opts, isRequest(m.req) ? m.req : activeReq(), postMsg);

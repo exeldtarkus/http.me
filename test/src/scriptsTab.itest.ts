@@ -68,22 +68,30 @@ export const tests: ITests = {
       rmSync(dir, { recursive: true, force: true });
     }
   },
-  async 'fix: + Add script di file multi-request ditolak, .http tidak diubah (dulu baris < ditulis diam-diam ke request pertama)'() {
+  async 'tab Scripts di file multi-request: per request aktif (index), baris < masuk ke request itu saja, variabel kepala file tetap'() {
     const dir = join(root(), 'tmp-tab-multi');
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'a.js'), '// a\n');
-    const text = '### one\nGET http://localhost/1\n\n### two\nGET http://localhost/2\n';
+    const text = '@host = http://localhost\n\n### one\nGET {{host}}/1\n\n### two\nGET {{host}}/2\n';
     writeFileSync(join(dir, 'm.http'), text);
     const uri = vscode.Uri.file(join(dir, 'm.http'));
     const doc = await vscode.workspace.openTextDocument(uri);
+    const st = async (index: number) => (await api().scriptsCall(uri, { type: 'scriptsGet', index }))[0] as State;
     try {
-      assert.equal((await state(uri)).available, false);
-      await assert.rejects(api().scriptsCall(uri, { type: 'scriptAdd', kind: 'pre', choice: 'Add existing script…', target: 'tmp-tab-multi/a.js' }), /one request/);
-      await assert.rejects(api().scriptsCall(uri, { type: 'scriptAdd', kind: 'pre', choice: 'New script file…', target: 'tmp-tab-multi/n.js' }), /one request/);
-      assert.equal(existsSync(join(dir, 'n.js')), false, 'file script baru tidak dibuat');
+      assert.equal((await st(1)).available, true);
+      await api().scriptsCall(uri, { type: 'scriptAdd', kind: 'pre', choice: 'Add existing script…', target: 'tmp-tab-multi/a.js', index: 1 });
+      assert.equal(doc.getText(), '@host = http://localhost\n\n### one\nGET {{host}}/1\n\n### two\n< ./a.js\nGET {{host}}/2\n');
+      assert.deepEqual(brief((await st(1)).pre), ['line:./a.js', 'own:This file?']);
+      assert.deepEqual(brief((await st(0)).pre), ['own:This file?'], 'request pertama tidak ikut');
+      assert.deepEqual((await st(1)).preview, ['m.http: < ./a.js']);
+      await api().scriptsCall(uri, { type: 'scriptRemove', kind: 'pre', path: join(dir, 'a.js'), index: 1 });
       assert.equal(doc.getText(), text);
+      await api().scriptsCall(uri, { type: 'scriptSkip', kind: 'pre', path: join(dir, 'm.pre-request.js'), skip: true, index: 0 });
+      assert.match(doc.getText(), /### one\n# @skip-script \.\/m\.pre-request\.js\nGET \{\{host\}\}\/1/);
+      assert.deepEqual(brief((await st(5)).pre), ['own:This file?'], 'index di luar jangkauan = request terakhir');
     } finally {
+      await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
       await vscode.commands.executeCommand('workbench.action.closeAllEditors');
       rmSync(dir, { recursive: true, force: true });
     }
