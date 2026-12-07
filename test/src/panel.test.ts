@@ -851,3 +851,48 @@ test('Find body melayang di pojok kanan atas editor (tidak menambah baris), togg
   assert.match(html, /id="bodyRepl"[^>]*title="Replace \(Enter\)"/);
   assert.match(html, /id="bodyReplAll"[^>]*title="Replace All \(Ctrl\+Alt\+Enter\)"/);
 });
+
+type Rng = { start: number; end: number };
+const mc = panel as unknown as {
+  wordAt(text: string, pos: number): Rng | undefined;
+  nextOccurrence(text: string, ranges: Rng[]): Rng | undefined;
+  multiEdit(text: string, ranges: Rng[], op: { type: 'insert'; data: string } | { type: 'back' } | { type: 'del' }): { text: string; ranges: Rng[] };
+};
+
+test('Ctrl+D: wordAt = kata di kursor (huruf, angka, _ , $)', () => {
+  const t = 'TblMessage update = TblMessage.builder()';
+  assert.deepEqual(mc.wordAt(t, 3), { start: 0, end: 10 });
+  assert.deepEqual(mc.wordAt(t, 10), { start: 0, end: 10 }, 'kursor tepat setelah kata');
+  assert.deepEqual(mc.wordAt(t, 18), undefined, 'di antara spasi dan =');
+  assert.deepEqual(mc.wordAt('', 0), undefined);
+});
+
+test('Ctrl+D: nextOccurrence = kecocokan berikutnya setelah seleksi terakhir, berputar ke awal, yang sudah dipilih dilewati', () => {
+  const t = 'ab x ab y ab';
+  assert.deepEqual(mc.nextOccurrence(t, [{ start: 5, end: 7 }]), { start: 10, end: 12 });
+  assert.deepEqual(mc.nextOccurrence(t, [{ start: 5, end: 7 }, { start: 10, end: 12 }]), { start: 0, end: 2 }, 'berputar ke awal');
+  assert.deepEqual(mc.nextOccurrence(t, [{ start: 5, end: 7 }, { start: 10, end: 12 }, { start: 0, end: 2 }]), undefined, 'semua sudah dipilih');
+  assert.deepEqual(mc.nextOccurrence('Ab ab', [{ start: 3, end: 5 }]), undefined, 'peka huruf besar / kecil');
+  assert.deepEqual(mc.nextOccurrence(t, [{ start: 3, end: 3 }]), undefined, 'seleksi kosong');
+});
+
+test('Ctrl+D: multiEdit mengetik / Backspace / Delete di semua seleksi sekaligus', () => {
+  const t = 'ab x ab y ab';
+  const sel = [{ start: 0, end: 2 }, { start: 5, end: 7 }, { start: 10, end: 12 }];
+  const ins = mc.multiEdit(t, sel, { type: 'insert', data: 'Q' });
+  assert.deepEqual(ins, { text: 'Q x Q y Q', ranges: [{ start: 1, end: 1 }, { start: 5, end: 5 }, { start: 9, end: 9 }] });
+  const more = mc.multiEdit(ins.text, ins.ranges, { type: 'insert', data: 'rs' });
+  assert.deepEqual(more, { text: 'Qrs x Qrs y Qrs', ranges: [{ start: 3, end: 3 }, { start: 9, end: 9 }, { start: 15, end: 15 }] });
+  assert.deepEqual(mc.multiEdit(more.text, more.ranges, { type: 'back' }), { text: 'Qr x Qr y Qr', ranges: [{ start: 2, end: 2 }, { start: 7, end: 7 }, { start: 12, end: 12 }] });
+  assert.deepEqual(mc.multiEdit('ab ab', [{ start: 0, end: 0 }, { start: 3, end: 3 }], { type: 'del' }), { text: 'b b', ranges: [{ start: 0, end: 0 }, { start: 2, end: 2 }] });
+  assert.deepEqual(mc.multiEdit('ab', [{ start: 0, end: 0 }], { type: 'back' }), { text: 'ab', ranges: [{ start: 0, end: 0 }] }, 'awal teks: tidak ada yang dihapus');
+  assert.deepEqual(mc.multiEdit(t, [sel[2], sel[0]], { type: 'insert', data: 'Z' }).text, 'Z x ab y Z', 'urutan seleksi bebas');
+});
+
+test('Ctrl+D tersambung di editor body (keydown d + beforeinput multi-seleksi, sorotan mirror)', () => {
+  const js = require('node:fs').readFileSync(join(__dirname, '..', '..', '..', 'media', 'webview', 'panel.js'), 'utf8') as string;
+  const html = require('node:fs').readFileSync(join(__dirname, '..', '..', '..', 'media', 'webview', 'panel.html'), 'utf8') as string;
+  assert.match(js, /e\.key\.toLowerCase\(\) === 'd'\) \{\n\s+e\.preventDefault\(\);/);
+  assert.match(js, /\$\('bodyText'\)\.addEventListener\('beforeinput'/);
+  assert.match(html, /\.jx-mc-sel \{/);
+});

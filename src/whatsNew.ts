@@ -7,6 +7,7 @@ export type Release = { version: string; date: string; items: ReleaseItem[] };
 export const RELEASES: Release[] = [
   {
     version: '1.2.6', date: '2026-12-07', items: [
+      { kind: 'new', title: 'Ctrl+D in the body editor', detail: 'Like Add Selection to Next Find Match in VS Code: the first Ctrl+D selects the word at the cursor, each next Ctrl+D adds the next match. Typing, Backspace and Delete then change every selection at once. Escape, an arrow key or a click goes back to one cursor.' },
       { kind: 'improved', title: 'Find in body floats over the editor and can replace', detail: 'Ctrl+F opens the find box in the top-right corner of the body editor without pushing the editor down. The arrow button (or Ctrl+H) shows Replace: Enter replaces the current match, Replace All (Ctrl+Alt+Enter) replaces every match in one undo step.' },
       { kind: 'fixed', title: 'No more "Invalid request index" after deleting a request', detail: 'Also, Batch Edit and Beautify are hidden when the body type does not use them.' },
       { kind: 'new', title: 'Body types like Postman: none, form-data, urlencoded, binary, raw', detail: 'raw has a JSON / XML / JavaScript / Plain / HTML dropdown that sets the Content-Type. form-data is a Key / Value / Content Type table where a value can be text or a file (written as a multipart body in the .http file). binary sends a file you pick. form-data and urlencoded have Batch Edit (one key:value per line).' },

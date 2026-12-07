@@ -689,6 +689,43 @@
     return lines;
   }
 
+  // ---- Ctrl+D (Add Selection to Next Find Match): multi-seleksi diemulasikan di atas textarea ----
+  const WORD = /[\w$]/;
+  /** kata di posisi kursor (huruf, angka, _, $); undefined bila kursor tidak menempel kata */
+  function wordAt(text, pos) {
+    let s = pos;
+    let e = pos;
+    while (s > 0 && WORD.test(text[s - 1])) s--;
+    while (e < text.length && WORD.test(text[e])) e++;
+    return s < e ? { start: s, end: e } : undefined;
+  }
+  /** kecocokan berikutnya (peka huruf besar / kecil) setelah seleksi terakhir, berputar ke awal; yang sudah dipilih dilewati */
+  function nextOccurrence(text, ranges) {
+    const last = ranges[ranges.length - 1];
+    if (!last || last.start === last.end) return undefined;
+    const q = text.slice(last.start, last.end);
+    const taken = (i) => ranges.some((r) => r.start === i);
+    for (let i = text.indexOf(q, last.end); i >= 0; i = text.indexOf(q, i + 1)) if (!taken(i)) return { start: i, end: i + q.length };
+    for (let i = text.indexOf(q); i >= 0 && i < last.start; i = text.indexOf(q, i + 1)) if (!taken(i)) return { start: i, end: i + q.length };
+    return undefined;
+  }
+  /** satu ketikan / Backspace / Delete diterapkan ke semua seleksi; hasil = teks baru + caret tiap seleksi (urut posisi) */
+  function multiEdit(text, ranges, op) {
+    let out = '';
+    let last = 0;
+    const res = [];
+    for (const r of [...ranges].sort((a, b) => a.start - b.start)) {
+      let s = Math.max(r.start, last);
+      let e = Math.max(r.end, s);
+      if (s === e && op.type === 'back' && s > last) s--;
+      else if (s === e && op.type === 'del' && e < text.length) e++;
+      out += text.slice(last, s) + (op.type === 'insert' ? op.data : '');
+      res.push({ start: out.length, end: out.length });
+      last = e;
+    }
+    return { text: out + text.slice(last), ranges: res };
+  }
+
   /** Replace All find bar body: semua kecocokan (urut, tidak tumpang-tindih) diganti repl */
   function replaceAll(text, hits, repl) {
     let out = '';
@@ -697,7 +734,7 @@
     return out + text.slice(last);
   }
 
-  const api = { replaceAll, uiBody, multipartToRows, rowsToMultipart, rowsToBatch, batchToRows, sentParts, consoleLines, scriptMenuItems, snippetSegments, autoAuthHeader, findMatches, findRanges, bodyNotice, fitTabs, xmlRanges, jsonRows, hiddenRows, foldRanges, unfold, realLines, bracketMatch, layoutGrid, bodyError, markSegments, jsonRanges, applyRanges, indentEdit, enterIndent, highlightJs, defaultScript, clampSplit, othersText, loadingState, METHODS, urlToParams, paramsToUrl, setBodyType, formToRows, rowsToForm, tokenClass, segments, completionPrefix, insertAt, lineNumbers, authForms: AUTH_FORMS, authForm, switchAuthType, isRawAuthSecret, authVariableName, parseAuthForm };
+  const api = { wordAt, nextOccurrence, multiEdit, replaceAll, uiBody, multipartToRows, rowsToMultipart, rowsToBatch, batchToRows, sentParts, consoleLines, scriptMenuItems, snippetSegments, autoAuthHeader, findMatches, findRanges, bodyNotice, fitTabs, xmlRanges, jsonRows, hiddenRows, foldRanges, unfold, realLines, bracketMatch, layoutGrid, bodyError, markSegments, jsonRanges, applyRanges, indentEdit, enterIndent, highlightJs, defaultScript, clampSplit, othersText, loadingState, METHODS, urlToParams, paramsToUrl, setBodyType, formToRows, rowsToForm, tokenClass, segments, completionPrefix, insertAt, lineNumbers, authForms: AUTH_FORMS, authForm, switchAuthType, isRawAuthSecret, authVariableName, parseAuthForm };
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (typeof acquireVsCodeApi !== 'function') return;
 
@@ -897,7 +934,7 @@
     } else if (mp) {
       mpRows = multipartToRows(req.body, ctValue(req));
       mpTable($('mpRows'), mpRows, rowsChanged(mpRows, 'form-data'));
-    } else if (unfold($('bodyText').value, folds) !== req.body) $('bodyText').value = req.body; // body sama: lipatan tetap
+    } else if (unfold($('bodyText').value, folds) !== req.body) { $('bodyText').value = req.body; multi = []; } // body sama: lipatan tetap
     $('bodyEmpty').hidden = ui.kind !== 'none';
     paintGutter();
     paintBodyError();
@@ -925,6 +962,7 @@
   }
 
   let bodyQuery = ''; // kueri find bar body (kosong = tidak ada sorotan)
+  let multi = []; // seleksi Ctrl+D di body (>= 2 = mode multi-seleksi; yang terakhir = seleksi asli textarea)
   let bodyAt = 0;
   // ---------- lapisan mirror: teks field transparan, token digambar di bawahnya (caret, seleksi, paste tetap normal) ----------
   const mirrors = new Set();
@@ -976,12 +1014,15 @@
     if (input.id === 'bodyText' && req && ['json', 'xml'].includes(req.bodyType) && input.value.length <= 200000) segs = applyRanges(segs, req.bodyType === 'xml' ? xmlRanges(input.value) : jsonRanges(input.value), 'j');
     if (err) segs = markSegments(segs, err.start, err.end);
     if (input.id === 'bodyText' && bodyQuery) segs = applyRanges(segs, findRanges(input.value, bodyQuery, bodyAt), 'find');
+    if (input.id === 'bodyText' && multi.length > 1) {
+      segs = applyRanges(segs, multi.map((r) => (r.start < r.end ? { start: r.start, end: r.end, val: 'sel' } : { start: r.start, end: Math.min(r.start + 1, input.value.length), val: 'caret' })).filter((r) => r.end > r.start), 'mc');
+    }
     // pasangan kurung di kursor (hanya saat body difokus)
     const bm = input.id === 'bodyText' && document.activeElement === input && input.value.length <= 200000 ? bracketMatch(input.value, input.selectionStart) : undefined;
     if (bm) segs = applyRanges(segs, bm.map((p) => ({ start: p, end: p + 1, val: true })), 'bm');
     if (marks.length) segs = applyRanges(segs, marks.map((x) => ({ start: x.index, end: x.index + 1, val: true })), 'fold');
     m.replaceChildren(...segs.map((s) => {
-      if (s.err || s.j || s.bm || s.fold || s.find) return el('span', { className: `${s.err ? 'synerr ' : ''}${s.j ? `jx-${s.j} ` : ''}${s.bm ? 'jx-bm ' : ''}${s.find ? `jx-find${s.find === 'cur' ? ' jx-find-cur' : ''} ` : ''}${s.fold ? 'jx-fold' : ''}`.trim(), textContent: s.text });
+      if (s.err || s.j || s.bm || s.fold || s.find || s.mc) return el('span', { className: `${s.mc ? `jx-mc-${s.mc} ` : ''}${s.err ? 'synerr ' : ''}${s.j ? `jx-${s.j} ` : ''}${s.bm ? 'jx-bm ' : ''}${s.find ? `jx-find${s.find === 'cur' ? ' jx-find-cur' : ''} ` : ''}${s.fold ? 'jx-fold' : ''}`.trim(), textContent: s.text });
       if (!s.name) return document.createTextNode(s.text);
       const t = el('span', { className: `tok t-${s.cls}`, textContent: s.text });
       t.dataset.name = s.name;
@@ -990,7 +1031,7 @@
     // input satu baris: teks lebih panjang dari field ikut bergeser sesuai scroll input
     m.scrollTop = input.scrollTop;
     m.scrollLeft = input.scrollLeft;
-    input.parentNode?.classList.toggle('tokd', segs.some((s) => s.name || s.err || s.j || s.bm || s.fold || s.find));
+    input.parentNode?.classList.toggle('tokd', segs.some((s) => s.name || s.err || s.j || s.bm || s.fold || s.find || s.mc));
   }
   function syncMirrors() {
     for (const input of mirrors) {
@@ -1432,6 +1473,55 @@
     });
   }
   $('bodyText').addEventListener('scroll', () => { $('bodyGutter').scrollTop = $('bodyText').scrollTop; });
+  // Ctrl+D: tekan pertama = pilih kata di kursor, berikutnya = tambah kecocokan berikutnya (ala VS Code editorFocus)
+  const endMulti = () => { if (!multi.length) return; multi = []; paint($('bodyText'), $('bodyText')._mirror); };
+  $('bodyText').addEventListener('keydown', (e) => {
+    const t = $('bodyText');
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'd') {
+      e.preventDefault();
+      const { selectionStart: a, selectionEnd: b, value: v } = t;
+      const cur = multi[multi.length - 1];
+      if (!cur || cur.start !== a || cur.end !== b) {
+        // seleksi baru (bukan lanjutan Ctrl+D sebelumnya)
+        const w = a === b ? wordAt(v, a) : { start: a, end: b };
+        multi = w ? [w] : [];
+        if (w) t.setSelectionRange(w.start, w.end);
+        if (a === b) return paint(t, t._mirror);
+      }
+      const n = nextOccurrence(v, multi);
+      if (n) {
+        multi.push(n);
+        t.setSelectionRange(n.start, n.end);
+        const line = v.slice(0, n.start).split('\n').length - 1;
+        const lh = parseFloat(getComputedStyle(t).lineHeight) || 20;
+        if (line * lh < t.scrollTop || line * lh > t.scrollTop + t.clientHeight - lh) t.scrollTop = Math.max(0, line * lh - t.clientHeight / 2);
+      }
+      paint(t, t._mirror);
+    } else if (multi.length > 1 && (e.key === 'Escape' || e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End' || e.key === 'PageUp' || e.key === 'PageDown')) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); }
+      endMulti();
+    }
+  });
+  $('bodyText').addEventListener('mousedown', endMulti);
+  // ketik / hapus saat multi-seleksi: diterapkan ke semua seleksi lewat satu insertText (Undo tetap jalan)
+  let multiApplying = false;
+  $('bodyText').addEventListener('beforeinput', (e) => {
+    if (multiApplying || multi.length < 2) return;
+    const t = $('bodyText');
+    const ins = /^insert(Text|FromPaste|ReplacementText)$/.test(e.inputType) ? (e.data ?? e.dataTransfer?.getData('text/plain') ?? '') : e.inputType === 'insertLineBreak' ? '\n' : undefined;
+    const op = ins !== undefined ? { type: 'insert', data: ins } : e.inputType === 'deleteContentBackward' ? { type: 'back' } : e.inputType === 'deleteContentForward' ? { type: 'del' } : undefined;
+    if (!op) { endMulti(); return; } // edit lain (undo, potong kata, ...): kembali ke satu kursor
+    e.preventDefault();
+    const r = multiEdit(t.value, multi, op);
+    multiApplying = true;
+    t.setSelectionRange(0, t.value.length);
+    document.execCommand('insertText', false, r.text);
+    multiApplying = false;
+    multi = r.ranges;
+    const last = r.ranges[r.ranges.length - 1];
+    t.setSelectionRange(last.start, last.end);
+    paint(t, t._mirror);
+  });
   // Tab = 2 spasi (banyak baris: indent / Shift+Tab outdent), Enter ikut indentasi; lewat insertText supaya Undo tetap jalan
   $('bodyText').addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return; // autocomplete {{ sudah menangani Tab / Enter
