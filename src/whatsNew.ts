@@ -7,6 +7,8 @@ export type Release = { version: string; date: string; items: ReleaseItem[] };
 export const RELEASES: Release[] = [
   {
     version: '1.2.6', date: '2026-12-07', items: [
+      { kind: 'improved', title: 'Find in body floats over the editor and can replace', detail: 'Ctrl+F opens the find box in the top-right corner of the body editor without pushing the editor down. The arrow button (or Ctrl+H) shows Replace: Enter replaces the current match, Replace All (Ctrl+Alt+Enter) replaces every match in one undo step.' },
+      { kind: 'fixed', title: 'No more "Invalid request index" after deleting a request', detail: 'Also, Batch Edit and Beautify are hidden when the body type does not use them.' },
       { kind: 'new', title: 'Body types like Postman: none, form-data, urlencoded, binary, raw', detail: 'raw has a JSON / XML / JavaScript / Plain / HTML dropdown that sets the Content-Type. form-data is a Key / Value / Content Type table where a value can be text or a file (written as a multipart body in the .http file). binary sends a file you pick. form-data and urlencoded have Batch Edit (one key:value per line).' },
       { kind: 'new', title: 'Actual Request tab in the response', detail: 'Shows the request exactly as it was sent, after variables, Before request scripts and Authorization: the method and URL, then the headers, query params and body (with its type). Secrets and cookie values are masked.' },
       { kind: 'improved', title: 'Console shows send errors with the time', detail: 'Errors such as connect ECONNREFUSED now appear in the Console tab next to the script output, each line with the time of the Send.' },

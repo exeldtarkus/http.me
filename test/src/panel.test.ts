@@ -329,7 +329,7 @@ test('review R31: editor body: gutter nomor baris, tanpa wrap, Tab / Enter lewat
   const dir = join(__dirname, '..', '..', '..', 'media', 'webview');
   const html = fs.readFileSync(join(dir, 'panel.html'), 'utf8');
   const js = fs.readFileSync(join(dir, 'panel.js'), 'utf8');
-  assert.match(html, /<div class="bodyed" id="bodyEd"><pre id="bodyGutter" aria-hidden="true">1<\/pre><textarea id="bodyText" spellcheck="false" wrap="off"/);
+  assert.match(html, /<div class="bodyed" id="bodyEd">(?:<div class="findbar"[\s\S]*?<\/div><\/div><\/div>)?<pre id="bodyGutter" aria-hidden="true">1<\/pre><textarea id="bodyText" spellcheck="false" wrap="off"/);
   assert.match(js, /document\.execCommand\('insertText', false,/);
   assert.match(js, /\$\('bodyGutter'\)\.innerHTML = realLines\(/, 'gutter = nomor baris asli (lipatan ikut dihitung)');
 });

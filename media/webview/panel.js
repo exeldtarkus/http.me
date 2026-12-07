@@ -689,7 +689,15 @@
     return lines;
   }
 
-  const api = { uiBody, multipartToRows, rowsToMultipart, rowsToBatch, batchToRows, sentParts, consoleLines, scriptMenuItems, snippetSegments, autoAuthHeader, findMatches, findRanges, bodyNotice, fitTabs, xmlRanges, jsonRows, hiddenRows, foldRanges, unfold, realLines, bracketMatch, layoutGrid, bodyError, markSegments, jsonRanges, applyRanges, indentEdit, enterIndent, highlightJs, defaultScript, clampSplit, othersText, loadingState, METHODS, urlToParams, paramsToUrl, setBodyType, formToRows, rowsToForm, tokenClass, segments, completionPrefix, insertAt, lineNumbers, authForms: AUTH_FORMS, authForm, switchAuthType, isRawAuthSecret, authVariableName, parseAuthForm };
+  /** Replace All find bar body: semua kecocokan (urut, tidak tumpang-tindih) diganti repl */
+  function replaceAll(text, hits, repl) {
+    let out = '';
+    let last = 0;
+    for (const h of hits) { out += text.slice(last, h.start) + repl; last = h.end; }
+    return out + text.slice(last);
+  }
+
+  const api = { replaceAll, uiBody, multipartToRows, rowsToMultipart, rowsToBatch, batchToRows, sentParts, consoleLines, scriptMenuItems, snippetSegments, autoAuthHeader, findMatches, findRanges, bodyNotice, fitTabs, xmlRanges, jsonRows, hiddenRows, foldRanges, unfold, realLines, bracketMatch, layoutGrid, bodyError, markSegments, jsonRanges, applyRanges, indentEdit, enterIndent, highlightJs, defaultScript, clampSplit, othersText, loadingState, METHODS, urlToParams, paramsToUrl, setBodyType, formToRows, rowsToForm, tokenClass, segments, completionPrefix, insertAt, lineNumbers, authForms: AUTH_FORMS, authForm, switchAuthType, isRawAuthSecret, authVariableName, parseAuthForm };
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (typeof acquireVsCodeApi !== 'function') return;
 
@@ -1343,8 +1351,50 @@
   $('bodyFindPrev').onclick = () => stepBodyFind(-1);
   $('bodyFindNext').onclick = () => stepBodyFind(1);
   $('bodyFindClose').onclick = closeBodyFind;
+  // Replace / Replace All lewat insertText: Undo tetap jalan, event input memperbarui request
+  $('bodyReplToggle').onclick = () => {
+    const open = $('bodyReplRow').hidden;
+    $('bodyReplRow').hidden = !open;
+    $('bodyReplToggle').setAttribute('aria-expanded', String(open));
+    if (open) $('bodyReplInput').focus();
+  };
+  function replaceOne() {
+    const t = $('bodyText');
+    const hit = findMatches(t.value, bodyQuery)[bodyAt];
+    if (!hit) return;
+    t.focus();
+    t.setSelectionRange(hit.start, hit.end);
+    document.execCommand('insertText', false, $('bodyReplInput').value);
+    runBodyFind(true); // kecocokan berikutnya kini di index yang sama
+    $('bodyReplInput').focus();
+  }
+  function replaceEvery() {
+    const t = $('bodyText');
+    const hits = findMatches(t.value, bodyQuery);
+    if (!hits.length) return;
+    t.focus();
+    t.setSelectionRange(0, t.value.length);
+    document.execCommand('insertText', false, replaceAll(t.value, hits, $('bodyReplInput').value));
+    bodyAt = 0;
+    runBodyFind(false);
+    $('bodyReplInput').focus();
+  }
+  $('bodyRepl').onclick = replaceOne;
+  $('bodyReplAll').onclick = replaceEvery;
+  $('bodyReplInput').onkeydown = (e) => {
+    if (e.key === 'Enter' && e.ctrlKey && e.altKey) { e.preventDefault(); replaceEvery(); }
+    else if (e.key === 'Enter') { e.preventDefault(); replaceOne(); }
+    else if (e.key === 'Escape') { e.stopPropagation(); closeBodyFind(); }
+  };
   $('p-body').addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && !$('bodyText').hidden) { e.preventDefault(); openBodyFind(); }
+    // Ctrl+H = find bar dengan baris Replace terbuka (ala VS Code)
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'h' && !$('bodyText').hidden) {
+      e.preventDefault();
+      openBodyFind();
+      $('bodyReplRow').hidden = false;
+      $('bodyReplToggle').setAttribute('aria-expanded', 'true');
+    }
   });
   // gutter body: klik panah = lipat / buka lipatan baris itu (lewat insertText supaya Undo tetap jalan)
   $('bodyGutter').addEventListener('mousedown', (e) => {
