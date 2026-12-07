@@ -68,4 +68,24 @@ export const tests: ITests = {
       rmSync(dir, { recursive: true, force: true });
     }
   },
+  async 'fix: + Add script di file multi-request ditolak, .http tidak diubah (dulu baris < ditulis diam-diam ke request pertama)'() {
+    const dir = join(root(), 'tmp-tab-multi');
+    rmSync(dir, { recursive: true, force: true });
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'a.js'), '// a\n');
+    const text = '### one\nGET http://localhost/1\n\n### two\nGET http://localhost/2\n';
+    writeFileSync(join(dir, 'm.http'), text);
+    const uri = vscode.Uri.file(join(dir, 'm.http'));
+    const doc = await vscode.workspace.openTextDocument(uri);
+    try {
+      assert.equal((await state(uri)).available, false);
+      await assert.rejects(api().scriptsCall(uri, { type: 'scriptAdd', kind: 'pre', choice: 'Add existing script…', target: 'tmp-tab-multi/a.js' }), /one request/);
+      await assert.rejects(api().scriptsCall(uri, { type: 'scriptAdd', kind: 'pre', choice: 'New script file…', target: 'tmp-tab-multi/n.js' }), /one request/);
+      assert.equal(existsSync(join(dir, 'n.js')), false, 'file script baru tidak dibuat');
+      assert.equal(doc.getText(), text);
+    } finally {
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
 };

@@ -57,7 +57,10 @@ async function known(doc: vscode.TextDocument, file: unknown): Promise<string | 
   return all.some((x) => x.file === file) ? file : undefined;
 }
 
+// baris < / > ditulis lewat parseRequest seluruh dokumen: di file multi-request selalu masuk ke request pertama
+const ONE_REQUEST = 'Scripts can be added only to a .http file with one request. Move this request to its own file first.';
 async function writeLines(doc: vscode.TextDocument, kind: ScriptKind, files: string[]): Promise<void> {
+  if (splitBlocks(doc.getText()).length > 1) throw new Error(ONE_REQUEST);
   const text = serializeRequest(withScriptLines(parseRequest(doc.getText()), kind, dirname(doc.uri.fsPath), files));
   const edit = new vscode.WorkspaceEdit();
   edit.replace(doc.uri, new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length)), text);
@@ -76,6 +79,7 @@ export function newScriptPathError(rel: string): string | undefined {
 
 /** + Add script: New script file… / Add existing script… / Create folder script (choice / target dari itest melewati UI) */
 async function addScript(doc: vscode.TextDocument, kind: ScriptKind, choice?: unknown, target?: unknown): Promise<string | undefined> {
+  if (splitBlocks(doc.getText()).length > 1) throw new Error(ONE_REQUEST);
   const root = rootOf(doc);
   const dir = dirname(doc.uri.fsPath);
   const pick = typeof choice === 'string' ? choice : (await vscode.window.showQuickPick(['New script file…', 'Add existing script…', 'Create folder script'], { placeHolder: 'Add a script' }));

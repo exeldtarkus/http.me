@@ -707,3 +707,8 @@ test('popup variable: variant Environment jadi tombol pilih (useVariant) dan dit
   assert.match(fs.readFileSync(join(root, 'media', 'webview', 'panel.html'), 'utf8'), /\.pchip\b/, 'gaya tombol variant ada');
   assert.match(fs.readFileSync(join(root, 'src', 'httpEditor.ts'), 'utf8'), /m\.type === 'useVariant'/, 'host meneruskan ke command');
 });
+
+test('fix: baris Scripts (Runs in order + Add script) benar-benar tersembunyi di file multi-request ([hidden] menang atas display flex)', () => {
+  const html = require('node:fs').readFileSync(join(__dirname, '..', '..', '..', 'media', 'webview', 'panel.html'), 'utf8') as string;
+  assert.match(html, /\.sc-row\[hidden\] \{ display: none; \}/);
+});
