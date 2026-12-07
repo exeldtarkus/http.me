@@ -103,6 +103,7 @@
   #bodyFindBar[hidden], #bodyReplRow[hidden] { display: none; }
   #bodyFindBar .fcol { display: flex; flex-direction: column; gap: 4px; }
   #bodyFindBar .frow { display: flex; align-items: center; gap: 2px; }
+  #bodyFindBar .frow[hidden] { display: none; }
   #bodyFindBar .fbox { display: flex; align-items: center; gap: 1px; width: 260px; padding: 0 3px 0 0; border: 1px solid var(--vscode-input-border, var(--line)); border-radius: 3px; background: var(--vscode-input-background); }
   #bodyFindBar .fbox:focus-within { border-color: var(--focus); }
   #bodyFindBar .fbox input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; padding: 3px 6px; }
@@ -110,7 +111,11 @@
   .fopt:hover { background: var(--hover); color: var(--fg); }
   .fopt[aria-pressed="true"] { color: var(--vscode-inputOption-activeForeground, var(--fg)); background: var(--vscode-inputOption-activeBackground, var(--soft)); border-color: var(--vscode-inputOption-activeBorder, var(--focus)); }
   #bodyWord { text-decoration: underline; }
-  #bodyFindBar .count { min-width: 64px; text-align: center; }
+  #bodyFindBar .count { min-width: 44px; padding: 0 4px; text-align: center; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  #bodyFindBar .count:empty { min-width: 0; padding: 0; }
+  /* chevron setinggi kotak Search (+ Replace bila terbuka), seperti VS Code */
+  #bodyReplToggle { align-self: stretch; width: 16px; height: auto; border-radius: 3px; }
+  #bodyReplToggle svg { transition: transform .1s; }
   #bodyReplToggle[aria-expanded="true"] svg { transform: rotate(90deg); }
   /* whitespace ala VS Code: titik untuk indentasi / spasi beruntun (spasi asli tetap, digambar lewat background), merah untuk spasi di akhir baris */
   .ws-dot { background: radial-gradient(circle, var(--vscode-editorWhitespace-foreground, #8888) 0.9px, transparent 1.4px) 0 0 / 1ch 100% repeat-x; }

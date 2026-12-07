@@ -959,3 +959,11 @@ test('whitespace dipakai di editor body request (mirror) dan body response, gaya
   assert.match(html, /\.ws-dot \{/);
   assert.match(html, /\.ws-trail \{/);
 });
+
+test('fix: baris Replace tersembunyi sampai chevron diklik ([hidden] menang atas #bodyFindBar .frow)', () => {
+  const html = require('node:fs').readFileSync(join(__dirname, '..', '..', '..', 'media', 'webview', 'panel.html'), 'utf8') as string;
+  const flex = html.indexOf('#bodyFindBar .frow {');
+  const hid = html.indexOf('#bodyFindBar .frow[hidden] { display: none; }');
+  assert.ok(flex > 0 && hid > flex, 'aturan [hidden] sesudah .frow');
+  assert.match(html, /#bodyReplToggle \{ align-self: stretch;/, 'chevron setinggi kotak (ala VS Code)');
+});
