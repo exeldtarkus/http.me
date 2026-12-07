@@ -16,7 +16,7 @@ import type { HttpRequest } from './http';
 import { applyAuth, headerAuth, parseAuth, sendWithDigest, type AuthConfig, type AuthType } from './auth';
 import { webviewPage } from './webviewPage';
 import { NEW_REQUEST_TEXT, newRequestName } from './newRequest';
-import { blockLabel, parseRequest, replaceBlock, serializeRequest, splitBlocks, toHttpRequestWithFile, toHttpRequest, type SendableRequest, type ParsedRequest } from './httpFile';
+import { appendBlock, blockLabel, parseRequest, replaceBlock, serializeRequest, splitBlocks, toHttpRequestWithFile, toHttpRequest, type SendableRequest, type ParsedRequest } from './httpFile';
 import { prettyJson } from './response';
 import { beautifyBody } from './beautify';
 import { importCurl, quickRequest } from './curl';
@@ -880,6 +880,10 @@ function resolve(doc: vscode.TextDocument, panel: vscode.WebviewPanel): void {
         } else if (m.type === 'send') await sendRequest(doc, activeKey(), isRequest(m.req) ? m.req : activeReq());
         else if (m.type === 'pickBlock' && typeof m.index === 'number') {
           picker.pick(m.index);
+        } else if (m.type === 'addBlock') {
+          written = appendBlock(doc.getText());
+          await writeDocument(doc, written);
+          picker.pick(splitBlocks(written).length - 1);
         } else if (m.type === 'sendAll') await sendAll(doc);
         else if (m.type === 'cancelAll') cancelFile(doc.uri.toString());
         else if (m.type === 'openAsText') await openAsText(doc.uri, blockCount() > 1 ? splitBlocks(doc.getText())[active]?.start : undefined);

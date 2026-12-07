@@ -230,6 +230,15 @@ export function replaceBlock(text: string, index: number, r: ParsedRequest): str
   return [...lines.slice(0, b.start), ...block, ...lines.slice(b.end + 1)].join(eol);
 }
 
+/** + Add request: blok `### Request N` baru di akhir file (file jadi multi-request); EOL ikut file */
+export function appendBlock(text: string): string {
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const n = splitBlocks(text).length + 1;
+  const block = [`### Request ${n}`, 'GET http://localhost', ''].join(eol);
+  if (!text.trim()) return block;
+  return `${text.endsWith(eol) ? text : text + eol}${eol}${block}`;
+}
+
 /** label tab request: judul ###, lalu # @name, lalu METHOD + path (tanpa host / query) */
 export function blockLabel(r: ParsedRequest): string {
   if (r.title) return r.title;

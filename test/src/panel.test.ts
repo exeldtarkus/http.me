@@ -712,3 +712,11 @@ test('fix: baris Scripts (Runs in order + Add script) benar-benar tersembunyi di
   const html = require('node:fs').readFileSync(join(__dirname, '..', '..', '..', 'media', 'webview', 'panel.html'), 'utf8') as string;
   assert.match(html, /\.sc-row\[hidden\] \{ display: none; \}/);
 });
+
+test('+ Add request: tombol di toolbar panel mengirim addBlock', () => {
+  const dir = join(__dirname, '..', '..', '..', 'media', 'webview');
+  const html = require('node:fs').readFileSync(join(dir, 'panel.html'), 'utf8') as string;
+  const js = require('node:fs').readFileSync(join(dir, 'panel.js'), 'utf8') as string;
+  assert.match(html, /<button class="ibtn" id="addReq" type="button" title="Add request to this file"/);
+  assert.match(js, /\$\('addReq'\)\.onclick = \(\) => \{ flush\(\); post\(\{ type: 'addBlock' \}\); \};/);
+});

@@ -234,3 +234,18 @@ test('requestAt: dokumen kosong / satu request = index 0 sah (seluruh dokumen); 
   assert.throws(() => requestAt('', 0.5), /Invalid request index/);
   assert.throws(() => requestAt('', -1), /Invalid request index/);
 });
+
+import { appendBlock } from '../../src/httpFile';
+test('appendBlock: + Add request menambah blok ### Request N di akhir file (file jadi multi-request), EOL ikut file', () => {
+  const one = 'POST http://x/a\nContent-Type: application/json\n\n{"a":1}\n';
+  const two = appendBlock(one);
+  assert.equal(two, 'POST http://x/a\nContent-Type: application/json\n\n{"a":1}\n\n### Request 2\nGET http://localhost\n');
+  assert.equal(splitBlocks(two).length, 2);
+  assert.equal(splitBlocks(two)[0].text, one, 'request lama tidak berubah');
+  const three = appendBlock(two);
+  assert.equal(splitBlocks(three).length, 3);
+  assert.match(three, /### Request 3\nGET http:\/\/localhost\n$/);
+  assert.equal(appendBlock('GET http://x\r\n'), 'GET http://x\r\n\r\n### Request 2\r\nGET http://localhost\r\n');
+  assert.equal(appendBlock('GET http://x'), 'GET http://x\n\n### Request 2\nGET http://localhost\n', 'tanpa newline akhir');
+  assert.equal(splitBlocks(appendBlock('')).length, 1, 'file kosong: satu request');
+});
