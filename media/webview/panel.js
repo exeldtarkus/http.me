@@ -2039,6 +2039,8 @@
     const m = e.data;
     // tab request dipindah dari host (Open in http.me): edit tertunda dikirim dulu ke blok asalnya
     if (m.blocks && m.active !== activeBlock) flush();
+    // activeBlock baru dulu: renderRequest (auth source, edit) memakai index blok yang sekarang
+    if (m.blocks) renderBlocks(m.blocks, m.active);
     if (m.type === 'state') {
       docDirty = m.dirty;
       paintSave();
@@ -2054,7 +2056,6 @@
     if (m.type === 'authSecretMoved' && typeof m.name === 'string') $('authNotice').textContent = `Moved to secret variable {{${m.name}}}.`;
     if (m.type === 'authInfo' && typeof m.text === 'string') $('authNotice').textContent = m.text;
     if (m.type === 'authError' && typeof m.message === 'string') $('authNotice').textContent = m.message;
-    if (m.blocks) renderBlocks(m.blocks, m.active);
     if (m.type === 'vars') { vars = { ok: m.ok, nulls: m.nulls, names: m.names }; syncMirrors(); askSnippet(); }
     if (m.type === 'snippetCopied') { $('cpCopy').classList.add('done'); $('cpCopy').title = 'Copied'; setTimeout(() => { $('cpCopy').classList.remove('done'); $('cpCopy').title = 'Copy snippet'; }, 1500); }
     if (m.type === 'snippet') { renderSnippet(m.text); $('cpNote').textContent = m.secrets ? 'Secret values are shown as ********.' : ''; }

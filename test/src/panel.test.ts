@@ -822,3 +822,32 @@ test('Batch Edit: key:value per baris, file = < ./path, Content Type lama ikut p
     { key: 'novalue', value: '', enabled: true, file: false, contentType: '' },
   ]);
 });
+
+test('fix: Invalid request index setelah Delete request — activeBlock diperbarui sebelum state dirender (authSourceGet pakai index baru)', () => {
+  const js = require('node:fs').readFileSync(join(__dirname, '..', '..', '..', 'media', 'webview', 'panel.js'), 'utf8') as string;
+  const blocks = js.indexOf('if (m.blocks) renderBlocks(m.blocks, m.active);');
+  const state = js.indexOf("if (m.type === 'state') {\n      docDirty = m.dirty;");
+  assert.ok(blocks > 0 && state > 0 && blocks < state, 'renderBlocks sebelum renderRequest');
+});
+
+test('fix: Batch Edit / Beautify (.btn.link) benar-benar tersembunyi saat hidden', () => {
+  const html = require('node:fs').readFileSync(join(__dirname, '..', '..', '..', 'media', 'webview', 'panel.html'), 'utf8') as string;
+  assert.match(html, /\.btn\.link\[hidden\] \{ display: none; \}/);
+});
+
+test('Find body: Replace All mengganti semua kecocokan sekaligus (posisi dari findMatches)', () => {
+  const p = panel as unknown as { replaceAll(text: string, hits: { start: number; end: number }[], repl: string): string; findMatches(text: string, q: string): { start: number; end: number }[] };
+  const text = '{"polis":"552","file":"bjb_552_v2"}';
+  assert.equal(p.replaceAll(text, p.findMatches(text, '552'), '9'), '{"polis":"9","file":"bjb_9_v2"}');
+  assert.equal(p.replaceAll(text, [], 'x'), text);
+});
+
+test('Find body melayang di pojok kanan atas editor (tidak menambah baris), toggle Replace + Replace / Replace All', () => {
+  const html = require('node:fs').readFileSync(join(__dirname, '..', '..', '..', 'media', 'webview', 'panel.html'), 'utf8') as string;
+  assert.match(html, /<div class="bodyed" id="bodyEd"><div class="findbar" id="bodyFindBar" hidden>/, 'find bar di dalam editor body');
+  assert.match(html, /#bodyFindBar \{ position: absolute;/);
+  assert.match(html, /id="bodyReplToggle"[^>]*title="Toggle Replace"/);
+  assert.match(html, /<div class="frow" id="bodyReplRow" hidden><input id="bodyReplInput"[^>]*placeholder="Replace"/);
+  assert.match(html, /id="bodyRepl"[^>]*title="Replace \(Enter\)"/);
+  assert.match(html, /id="bodyReplAll"[^>]*title="Replace All \(Ctrl\+Alt\+Enter\)"/);
+});
