@@ -260,6 +260,19 @@ export function renameBlock(text: string, index: number, name: string): string {
   return lines.join(eol);
 }
 
+/** klik kanan tab › Duplicate: salinan persis blok (tanpa judul ### / variabel kepala file) dengan judul `name`, disisipkan tepat sesudahnya */
+export function duplicateBlock(text: string, index: number, name: string): string {
+  const b = splitBlocks(text)[index];
+  if (!b) return text;
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  let from = b.start;
+  if (lines[from].trim().startsWith('###')) from++;
+  else while (from < b.end && (lines[from].trim() === '' || FILE_VAR.test(lines[from]))) from++;
+  const copy = ['', `### ${name.trim()}`, ...lines.slice(from, b.end + 1)];
+  return [...lines.slice(0, b.end + 1), ...copy, ...lines.slice(b.end + 1)].join(eol);
+}
+
 /** klik kanan tab › Delete: hapus blok sampai blok berikutnya; variabel kepala file tetap; request terakhir tidak dihapus */
 export function deleteBlock(text: string, index: number): string {
   const blocks = splitBlocks(text);

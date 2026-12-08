@@ -16,7 +16,7 @@ import type { HttpRequest } from './http';
 import { applyAuth, headerAuth, parseAuth, sendWithDigest, type AuthConfig, type AuthType } from './auth';
 import { webviewPage } from './webviewPage';
 import { NEW_REQUEST_TEXT, newRequestName } from './newRequest';
-import { appendBlock, blockLabel, deleteBlock, renameBlock, parseRequest, replaceBlock, serializeRequest, splitBlocks, toHttpRequestWithFile, toHttpRequest, type SendableRequest, type ParsedRequest } from './httpFile';
+import { appendBlock, blockLabel, deleteBlock, duplicateBlock, renameBlock, parseRequest, replaceBlock, serializeRequest, splitBlocks, toHttpRequestWithFile, toHttpRequest, type SendableRequest, type ParsedRequest } from './httpFile';
 import { prettyJson } from './response';
 import { beautifyBody } from './beautify';
 import { importCurl, quickRequest } from './curl';
@@ -898,6 +898,14 @@ function resolve(doc: vscode.TextDocument, panel: vscode.WebviewPanel): void {
           const b = splitBlocks(doc.getText())[m.index];
           const name = b && (await vscode.window.showInputBox({ prompt: 'Request name', value: blockLabel(parseRequest(b.text)), validateInput: (v) => (v.trim() ? undefined : 'Enter a name') }));
           if (name?.trim()) { written = renameBlock(doc.getText(), m.index, name); await writeDocument(doc, written); postState(); }
+        } else if (m.type === 'duplicateBlock' && typeof m.index === 'number') {
+          const b = splitBlocks(doc.getText())[m.index];
+          if (b) {
+            // nama acak dulu supaya tidak bentrok; user bisa Rename… sesudahnya
+            written = duplicateBlock(doc.getText(), m.index, `${blockLabel(parseRequest(b.text))} copy ${Math.random().toString(36).slice(2, 6)}`);
+            await writeDocument(doc, written);
+            picker.pick(m.index + 1);
+          }
         } else if (m.type === 'deleteBlock' && typeof m.index === 'number') {
           const b = splitBlocks(doc.getText())[m.index];
           if (b && blockCount() > 1 && (await vscode.window.showWarningMessage(`Delete request "${blockLabel(parseRequest(b.text))}" from this file?`, { modal: true }, 'Delete')) === 'Delete') {

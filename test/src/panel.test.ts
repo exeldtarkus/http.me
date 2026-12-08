@@ -721,10 +721,10 @@ test('+ Add request: tombol di toolbar panel mengirim addBlock', () => {
   assert.match(js, /\$\('addReq'\)\.onclick = \(\) => \{ flush\(\); post\(\{ type: 'addBlock' \}\); \};/);
 });
 
-test('klik kanan tab request: menu Rename… / Delete mengirim renameBlock / deleteBlock', () => {
+test('klik kanan tab request: menu Rename… / Duplicate / Delete mengirim renameBlock / duplicateBlock / deleteBlock', () => {
   const js = require('node:fs').readFileSync(join(__dirname, '..', '..', '..', 'media', 'webview', 'panel.js'), 'utf8') as string;
   assert.match(js, /t\.oncontextmenu = \(e\) => \{ e\.preventDefault\(\); e\.stopPropagation\(\); openTabMenu\(e\.clientX, e\.clientY, i\); \};/);
-  assert.match(js, /\['Rename…', 'renameBlock'\], \['Delete', 'deleteBlock'\]/);
+  assert.match(js, /\['Rename…', 'renameBlock'\], \['Duplicate', 'duplicateBlock'\], \['Delete', 'deleteBlock'\]/);
 });
 
 test('klik kanan item Runs in order: Remove / Don\'t use / Use again / Delete file', () => {

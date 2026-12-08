@@ -6,6 +6,11 @@ export type Release = { version: string; date: string; items: ReleaseItem[] };
 /** catatan rilis halaman What's New, terbaru di atas; wajib ada entri baru tiap rilis MINOR */
 export const RELEASES: Release[] = [
   {
+    version: '1.2.8', date: '2026-12-08', items: [
+      { kind: 'new', title: 'Duplicate a request from its tab', detail: 'Right-click a request tab in a .http file and choose Duplicate: an exact copy of the request is added right after it with a random name ("<name> copy xxxx") and opened. Use Rename… to give it a proper name.' },
+    ],
+  },
+  {
     version: '1.2.7', date: '2026-12-07', items: [
       { kind: 'improved', title: 'Scripts work in .http files with several requests', detail: 'The Scripts tab now edits the request tab that is selected: Add script, Remove, reorder, Don\'t use and Delete file change only that request, and shared @variables at the top of the file stay as they are. The <name>.pre-request.js / .post-response.js file next to the .http runs for every request in it and is labelled "This file".' },
     ],

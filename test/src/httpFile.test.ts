@@ -274,6 +274,17 @@ test('deleteBlock: blok + baris kosong sesudahnya dihapus; variabel kepala file 
   assert.equal(deleteBlock('GET http://a\n', 0), 'GET http://a\n', 'request terakhir tidak dihapus');
 });
 
+import { duplicateBlock } from '../../src/httpFile';
+test('duplicateBlock: salinan persis blok disisipkan tepat sesudahnya dengan judul baru; variabel kepala file tidak ikut', () => {
+  const text = '@host = http://x\n\n# @name first\nGET {{host}}/a\n\n### Two\nPOST {{host}}/b\nContent-Type: application/json\n\n{"a":1}\n';
+  assert.equal(duplicateBlock(text, 1, 'Two copy'), '@host = http://x\n\n# @name first\nGET {{host}}/a\n\n### Two\nPOST {{host}}/b\nContent-Type: application/json\n\n{"a":1}\n\n### Two copy\nPOST {{host}}/b\nContent-Type: application/json\n\n{"a":1}\n');
+  const d0 = duplicateBlock(text, 0, 'A copy');
+  assert.equal(d0, '@host = http://x\n\n# @name first\nGET {{host}}/a\n\n### A copy\n# @name first\nGET {{host}}/a\n\n### Two\nPOST {{host}}/b\nContent-Type: application/json\n\n{"a":1}\n');
+  assert.deepEqual(splitBlocks(d0).map((b) => blockLabel(parseRequest(b.text))), ['first', 'A copy', 'Two']);
+  assert.equal(duplicateBlock('GET http://a\r\n', 0, 'b'), 'GET http://a\r\n\r\n### b\r\nGET http://a\r\n', 'CRLF, file satu request');
+  assert.equal(duplicateBlock(text, 5, 'z'), text, 'index tidak ada');
+});
+
 test('# @skip-script <path>: script folder / milik request dilewati untuk request ini (bisa lebih dari satu), round-trip', () => {
   const t = '# @skip-script ./pre-request.js\n# @skip-script ../post-request.js\nGET http://x\n';
   const r = parseRequest(t);

@@ -1946,9 +1946,9 @@
     stripMenu.style.top = `${up ? r.top - 4 - stripMenu.offsetHeight : r.bottom + 4}px`;
     (filter || items.find((b) => b.classList.contains('on')) || items[0]).focus();
   }
-  /** klik kanan tab request: Rename… / Delete (input & konfirmasi di host) */
+  /** klik kanan tab request: Rename… / Duplicate / Delete (input & konfirmasi di host) */
   function openTabMenu(x, y, i) {
-    openCtxMenu(x, y, [['Rename…', 'renameBlock'], ['Delete', 'deleteBlock']].map(([text, type]) => [text, () => { flush(); post({ type, index: i }); }]));
+    openCtxMenu(x, y, [['Rename…', 'renameBlock'], ['Duplicate', 'duplicateBlock'], ['Delete', 'deleteBlock']].map(([text, type]) => [text, () => { flush(); post({ type, index: i }); }]));
   }
   /** menu klik kanan kecil di posisi mouse: entries = [label, aksi] */
   function openCtxMenu(x, y, entries) {
