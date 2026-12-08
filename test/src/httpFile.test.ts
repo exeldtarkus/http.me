@@ -285,6 +285,14 @@ test('duplicateBlock: salinan persis blok disisipkan tepat sesudahnya dengan jud
   assert.equal(duplicateBlock(text, 5, 'z'), text, 'index tidak ada');
 });
 
+import { pasteBlock } from '../../src/httpFile';
+test('pasteBlock: paste cURL di file multi-request mengganti blok aktif saja; judul ### dan @name tetap', () => {
+  const text = '@host = http://x\n\n# @name first\nGET {{host}}/a\n\n### Two\nPOST {{host}}/b\n\n{"a":1}\n';
+  const pasted = parseRequest('PUT https://api.test/new\nX-K: 1\n');
+  assert.equal(pasteBlock(text, 1, pasted), '@host = http://x\n\n# @name first\nGET {{host}}/a\n\n### Two\nPUT https://api.test/new\nX-K: 1\n');
+  assert.equal(pasteBlock(text, 0, pasted), '@host = http://x\n\n# @name first\nPUT https://api.test/new\nX-K: 1\n\n### Two\nPOST {{host}}/b\n\n{"a":1}\n');
+});
+
 test('# @skip-script <path>: script folder / milik request dilewati untuk request ini (bisa lebih dari satu), round-trip', () => {
   const t = '# @skip-script ./pre-request.js\n# @skip-script ../post-request.js\nGET http://x\n';
   const r = parseRequest(t);

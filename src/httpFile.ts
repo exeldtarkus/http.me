@@ -233,6 +233,14 @@ export function replaceBlock(text: string, index: number, r: ParsedRequest): str
   return [...lines.slice(0, b.start), ...block, ...lines.slice(b.end + 1)].join(eol);
 }
 
+/** paste cURL di file multi-request: blok ke-index diganti request hasil paste, judul ###, # @name dan variabel @ blok itu tetap */
+export function pasteBlock(text: string, index: number, r: ParsedRequest): string {
+  const b = splitBlocks(text)[index];
+  if (!b) return text;
+  const { title, name, vars } = parseRequest(b.text);
+  return replaceBlock(text, index, { ...r, title, name, vars });
+}
+
 /** + Add request: blok `### Request N` baru di akhir file (file jadi multi-request); EOL ikut file */
 export function appendBlock(text: string): string {
   const eol = text.includes('\r\n') ? '\r\n' : '\n';

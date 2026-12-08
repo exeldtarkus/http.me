@@ -16,7 +16,7 @@ import type { HttpRequest } from './http';
 import { applyAuth, headerAuth, parseAuth, sendWithDigest, type AuthConfig, type AuthType } from './auth';
 import { webviewPage } from './webviewPage';
 import { NEW_REQUEST_TEXT, newRequestName } from './newRequest';
-import { appendBlock, blockLabel, deleteBlock, duplicateBlock, renameBlock, parseRequest, replaceBlock, serializeRequest, splitBlocks, toHttpRequestWithFile, toHttpRequest, type SendableRequest, type ParsedRequest } from './httpFile';
+import { appendBlock, blockLabel, deleteBlock, duplicateBlock, pasteBlock, renameBlock, parseRequest, replaceBlock, serializeRequest, splitBlocks, toHttpRequestWithFile, toHttpRequest, type SendableRequest, type ParsedRequest } from './httpFile';
 import { prettyJson } from './response';
 import { beautifyBody } from './beautify';
 import { importCurl, quickRequest } from './curl';
@@ -923,7 +923,7 @@ function resolve(doc: vscode.TextDocument, panel: vscode.WebviewPanel): void {
         } else if (m.type === 'sendAll') await sendAll(doc);
         else if (m.type === 'cancelAll') cancelFile(doc.uri.toString());
         else if (m.type === 'openAsText') await openAsText(doc.uri, blockCount() > 1 ? splitBlocks(doc.getText())[active]?.start : undefined);
-        else if (m.type === 'pasteCurl' && typeof m.text === 'string') await importCurlText(m.text, doc);
+        else if (m.type === 'pasteCurl' && typeof m.text === 'string') await importCurlText(m.text, doc, active);
         else if (m.type === 'cancel') runner.cancel(activeKey());
         else if (m.type === 'showRunning') await vscode.commands.executeCommand('httpme.showRunning');
         else if (m.type === 'save') {
@@ -1188,9 +1188,10 @@ async function afterReplace(pick: string | undefined, target: vscode.Uri, origin
 
 /**
  * paste cURL di panel / Import from Clipboard: tab untitled diisi langsung; tab tersimpan -> tab Untitled baru
- * + tombol "Replace current request instead" (WorkspaceEdit ke file asli, bisa Undo)
+ * + tombol "Replace current request instead" (WorkspaceEdit ke file asli, bisa Undo).
+ * File multi-request: hanya request ke-`index` (tab aktif) yang diganti di file itu sendiri
  */
-export async function importCurlText(text: string, into?: vscode.TextDocument): Promise<vscode.Uri> {
+export async function importCurlText(text: string, into?: vscode.TextDocument, index = 0): Promise<vscode.Uri> {
   const { request, summary, cookies } = importCurl(text);
   const plain = serializeRequest(request);
   let host: string | undefined;
@@ -1213,6 +1214,19 @@ export async function importCurlText(text: string, into?: vscode.TextDocument): 
       return true;
     }
   };
+  if (into && splitBlocks(into.getText()).length > 1) {
+    const before = into.getText();
+    await writeDocument(into, pasteBlock(before, index, v.request));
+    void vscode.window.showInformationMessage(summary + note.text, ...buttons).then(async (pick) => {
+      try {
+        if (pick === 'Undo') { await writeDocument(into, pasteBlock(into.getText(), index, request)); return; }
+        await handle(into.uri)(pick);
+      } catch (e) {
+        reportError('importCurlText.block', e, `http.me: ${errMsg(e)}`);
+      }
+    });
+    return into.uri;
+  }
   if (into?.uri.scheme === 'untitled') {
     await writeDocument(into, serialized);
     void vscode.window.showInformationMessage(summary + note.text, ...buttons).then(handle(into.uri));

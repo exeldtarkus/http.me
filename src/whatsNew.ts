@@ -8,6 +8,7 @@ export const RELEASES: Release[] = [
   {
     version: '1.2.8', date: '2026-12-08', items: [
       { kind: 'new', title: 'Duplicate a request from its tab', detail: 'Right-click a request tab in a .http file and choose Duplicate: an exact copy of the request is added right after it with a random name ("<name> copy xxxx") and opened. Use Rename… to give it a proper name.' },
+      { kind: 'fixed', title: 'Pasting a cURL command in a .http file with several requests', detail: 'Pasting a curl command into the URL box now replaces only the selected request in the same file (its ### title and # @name stay). Before, it opened a new Untitled tab, or in an unsaved file replaced every request.' },
     ],
   },
   {
