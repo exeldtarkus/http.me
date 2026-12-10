@@ -1867,7 +1867,8 @@
     if (active !== activeBlock) bodyStash = ''; // body simpanan "none" milik blok lain
     blocks = list;
     activeBlock = active;
-    $('reqBlocks').hidden = blocks.length < 2;
+    $('reqBlocks').hidden = !blocks.length;
+    $('sendAll').hidden = blocks.length < 2;
     $('resBlocks').hidden = blocks.length < 2;
     document.querySelector('.resp').classList.toggle('multi', blocks.length >= 2);
     renderStrip($('rbTabs'));
@@ -1894,12 +1895,13 @@
     const more = el('button', { type: 'button', className: 'rb-more' });
     more.setAttribute('aria-haspopup', 'menu');
     more.setAttribute('aria-expanded', 'false');
-    box.replaceChildren(...tabs, more);
+    box.replaceChildren(...tabs, more, ...(box === $('rbTabs') ? [$('addReq')] : []));
+    const addW = box === $('rbTabs') ? $('addReq').offsetWidth + 2 : 0;
     box._fit = () => {
       tabs.forEach((t) => { t.hidden = false; });
       more.hidden = false;
       more.textContent = `+${tabs.length}`;
-      const show = fitTabs(tabs.map((t) => t.offsetWidth + 2), box.clientWidth, activeBlock, more.offsetWidth + 6);
+      const show = fitTabs(tabs.map((t) => t.offsetWidth + 2), box.clientWidth - addW, activeBlock, more.offsetWidth + 6);
       const rest = show.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
       tabs.forEach((t, i) => { t.hidden = !show[i]; });
       more.hidden = !rest.length;
@@ -1948,7 +1950,7 @@
   }
   /** klik kanan tab request: Rename… / Duplicate / Delete (input & konfirmasi di host) */
   function openTabMenu(x, y, i) {
-    openCtxMenu(x, y, [['Rename…', 'renameBlock'], ['Duplicate', 'duplicateBlock'], ['Delete', 'deleteBlock']].map(([text, type]) => [text, () => { flush(); post({ type, index: i }); }]));
+    openCtxMenu(x, y, [['Rename…', 'renameBlock'], ['Duplicate', 'duplicateBlock'], ['Delete', 'deleteBlock']].filter(([, type]) => type !== 'deleteBlock' || blocks.length > 1).map(([text, type]) => [text, () => { flush(); post({ type, index: i }); }]));
   }
   /** menu klik kanan kecil di posisi mouse: entries = [label, aksi] */
   function openCtxMenu(x, y, entries) {

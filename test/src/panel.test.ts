@@ -510,10 +510,12 @@ test('review R41: file multi-request di panel: tab request + Send All (hanya bil
   const html = fs.readFileSync(join(dir, 'panel.html'), 'utf8');
   const js = fs.readFileSync(join(dir, 'panel.js'), 'utf8');
   const host = fs.readFileSync(join(__dirname, '..', '..', '..', 'src', 'httpEditor.ts'), 'utf8');
-  assert.match(html, /<div class="reqblocks" id="reqBlocks" hidden><div class="rb-tabs" id="rbTabs" role="tablist" aria-label="Requests"><\/div><button class="btn pri sm" id="sendAll" type="button" title="Send all requests in this file">Send All<\/button><\/div>/);
+  assert.match(html, /<div class="reqblocks" id="reqBlocks" hidden><div class="rb-tabs" id="rbTabs" role="tablist" aria-label="Requests"><\/div><button class="ibtn rb-add" id="addReq" type="button" title="Add request to this file"[^>]*>.*?<\/button><button class="btn pri sm" id="sendAll" type="button" title="Send all requests in this file">Send All<\/button><\/div>/);
   assert.match(html, /<div class="rb-tabs resblocks" id="resBlocks" role="tablist" aria-label="Responses" hidden><\/div>/);
   assert.doesNotMatch(html, /id="multi"/, 'banner "Open as Text" diganti tab');
-  assert.match(js, /\$\('reqBlocks'\)\.hidden = blocks\.length < 2/);
+  assert.match(js, /\$\('reqBlocks'\)\.hidden = !blocks\.length;/, 'bar request tetap tampil untuk 1 request');
+  assert.match(js, /\$\('sendAll'\)\.hidden = blocks\.length < 2;/);
+  assert.match(host, /if \(!blocks\.length\) return \[\];/, 'blockTabs: tab juga untuk file 1 request');
   assert.match(js, /post\(\{ type: 'pickBlock', index: i \}\)/);
   assert.match(js, /post\(\{ type: allRunning \? 'cancelAll' : 'sendAll' \}\)/);
   assert.match(host, /m\.type === 'pickBlock' && typeof m\.index === 'number'/);
@@ -717,7 +719,10 @@ test('+ Add request: tombol di toolbar panel mengirim addBlock', () => {
   const dir = join(__dirname, '..', '..', '..', 'media', 'webview');
   const html = require('node:fs').readFileSync(join(dir, 'panel.html'), 'utf8') as string;
   const js = require('node:fs').readFileSync(join(dir, 'panel.js'), 'utf8') as string;
-  assert.match(html, /<button class="ibtn" id="addReq" type="button" title="Add request to this file"/);
+  assert.match(html, /<button class="ibtn rb-add" id="addReq" type="button" title="Add request to this file"/);
+  assert.doesNotMatch(html.slice(html.indexOf('<div class="tools">')), /id="addReq"/, '+ pindah dari toolbar URL ke sebelah tab request');
+  assert.match(js, /box\.replaceChildren\(\.\.\.tabs, more, \.\.\.\(box === \$\('rbTabs'\) \? \[\$\('addReq'\)\] : \[\]\)\)/);
+  assert.match(js, /\['Delete', 'deleteBlock'\]\]\.filter\(\(\[, type\]\) => type !== 'deleteBlock' \|\| blocks\.length > 1\)/, 'Delete disembunyikan bila tinggal 1 request');
   assert.match(js, /\$\('addReq'\)\.onclick = \(\) => \{ flush\(\); post\(\{ type: 'addBlock' \}\); \};/);
 });
 

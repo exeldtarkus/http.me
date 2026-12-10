@@ -127,10 +127,10 @@ async function copyText(text: string, what: unknown): Promise<void> {
 /** tab per request file multi-request: label + status Send terakhir; [] bila file hanya 1 request */
 function blockTabs(text: string, uri: string): { label: string; method: string; text: string; cls: string }[] {
   const blocks = splitBlocks(text);
-  if (blocks.length < 2) return [];
+  if (!blocks.length) return [];
   return blocks.map((b, i) => {
     const r = parseRequest(b.text);
-    return { label: blockLabel(r), method: r.method, ...tabStatus(docs.get(`${uri}#${i}`)?.view) };
+    return { label: blockLabel(r), method: r.method, ...tabStatus(docs.get(blocks.length > 1 ? `${uri}#${i}` : uri)?.view) }; // key sama dengan blockKey
   });
 }
 const uriOfKey = (key: string) => key.replace(/#\d+$/, '');

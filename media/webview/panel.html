@@ -30,6 +30,8 @@
   .reqblocks[hidden], .resblocks[hidden] { display: none; }
   .rb-tabs { display: flex; gap: 2px; flex: 1; min-width: 0; overflow: hidden; }
   .rb-tabs button[hidden] { display: none; }
+  /* + tambah request: tepat setelah tab terakhir (dipindah ke dalam strip oleh renderStrip) */
+  .rb-tabs .rb-add { flex: none; width: 26px; height: 24px; padding: 0; }
   .rb-tabs button { flex: none; display: inline-flex; align-items: center; gap: 6px; max-width: 240px; padding: 4px 10px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--muted); font-size: 12px; white-space: nowrap; }
   .rb-tabs button:hover { background: var(--hover); color: var(--fg); }
   .rb-tabs button.on { background: var(--soft); border-color: var(--line); color: var(--fg); }
@@ -38,6 +40,7 @@
   .rb-s { font: 600 10.5px var(--mono); } .rb-s:empty { display: none; }
   .rb-s.run { color: var(--muted); animation: blink 1s infinite; }
   #sendAll { flex: none; }
+  #sendAll[hidden] { display: none; }
   /* tab yang tidak muat: tombol +N -> dropdown (method, nama, status, centang tab aktif) */
   .rb-tabs .rb-more { gap: 4px; color: var(--fg); font-weight: 600; border: 1px dashed var(--line); }
   .rb-more::after { content: ''; width: 5px; height: 5px; margin: 0 2px 3px 2px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
@@ -501,7 +504,7 @@
 <body>
 <!--include:backbar-->
 <div class="urlrow">
-  <div class="reqblocks" id="reqBlocks" hidden><div class="rb-tabs" id="rbTabs" role="tablist" aria-label="Requests"></div><button class="btn pri sm" id="sendAll" type="button" title="Send all requests in this file">Send All</button></div>
+  <div class="reqblocks" id="reqBlocks" hidden><div class="rb-tabs" id="rbTabs" role="tablist" aria-label="Requests"></div><button class="ibtn rb-add" id="addReq" type="button" title="Add request to this file" aria-label="Add request to this file"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button><button class="btn pri sm" id="sendAll" type="button" title="Send all requests in this file">Send All</button></div>
   <div class="urlbox">
     <button class="mbtn" id="method" type="button" aria-label="Method" aria-haspopup="menu" aria-expanded="false"><span id="methodText"></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>
     <div class="mmenu" id="methodMenu" role="menu" aria-label="Method" hidden></div>
@@ -512,7 +515,6 @@
   <button class="btn ghost" id="save" type="button" title="Save (Ctrl+S)" aria-label="Save" disabled>Save<span class="dirty"></span></button>
   <div class="tools">
     <button class="ibtn" id="openText" type="button" title="Open as Text (.http)" aria-label="Open as Text"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 1.5H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V5z"/><path d="M9.5 1.5V5H13"/><path d="M6.5 8.5L5 10l1.5 1.5M9.5 8.5L11 10l-1.5 1.5"/></svg></button>
-    <button class="ibtn" id="addReq" type="button" title="Add request to this file" aria-label="Add request to this file"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
     <button class="ibtn" id="codeBtn" type="button" title="Code snippet (Ctrl+Alt+C)" aria-label="Code snippet" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5M9 3l-2 10"/></svg></button>
     <div class="help">
       <button class="ibtn" type="button" id="help" aria-label="How to use" aria-describedby="helpPop"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1M8 11.2v.1"/></svg></button>
