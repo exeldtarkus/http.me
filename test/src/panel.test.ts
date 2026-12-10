@@ -983,3 +983,8 @@ test('Actual Request: body JSON / XML berwarna (segmen jx-*), tipe lain teks pol
   const host = require('node:fs').readFileSync(join(__dirname, '..', '..', '..', 'src', 'httpEditor.ts'), 'utf8') as string;
   assert.equal(host.match(/m\.type === 'copyText'/g)?.length, 2, 'panel request & panel output');
 });
+
+test('review: double-click di body tidak menggambar teks seleksi textarea di atas lapisan mirror', () => {
+  const html = readFileSync(join(__dirname, '..', '..', '..', 'media', 'webview', 'panel.html'), 'utf8');
+  assert.match(html, /\.vwrap\.tokd > \.mirrored::selection \{[^}]*color: transparent;/);
+});

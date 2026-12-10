@@ -406,6 +406,8 @@
   .vwrap > .mirrored { position: relative; z-index: 1; width: 100%; }
   .vwrap.tokd > .mirrored { color: transparent; caret-color: var(--input-fg); background: transparent; }
   .vwrap.tokd > .mirrored::placeholder { color: transparent; }
+  /* teks terseleksi tetap transparan: yang terlihat warna mirror di bawah sorotan (tanpa ini double-click menggambar kata di atas mirror) */
+  .vwrap.tokd > .mirrored::selection { background: color-mix(in srgb, var(--vscode-editor-selectionBackground, #264f78) 60%, transparent); color: transparent; }
   .vwrap.area.tokd, .kv .vwrap.tokd:hover, .kv .vwrap.tokd:focus-within { background: var(--input); }
   .t-ok { color: var(--vscode-textLink-foreground, #3794ff); }
   .t-null { color: var(--warn); text-decoration: underline wavy var(--warn); }
