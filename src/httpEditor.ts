@@ -1103,7 +1103,7 @@ export async function saveUntitled(uri?: vscode.Uri, input: SaveInput = {}): Pro
   let folder = input.folder;
   if (!folder) {
     const choices = await folderChoices(bound);
-    const pick = await vscode.window.showQuickPick(choices.map((u) => ({ label: vscode.workspace.asRelativePath(u, roots.length > 1) || u.path.split('/').pop()!, u })),
+    const pick = await vscode.window.showQuickPick(choices.map((u) => ({ label: vscode.workspace.asRelativePath(u, roots.length > 1) || u.path.split('/').pop()!, iconPath: new vscode.ThemeIcon('folder'), u })),
       { title: 'Save request as a new .http file', placeHolder: 'Folder' });
     folder = pick?.u;
   }
