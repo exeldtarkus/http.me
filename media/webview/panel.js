@@ -803,7 +803,7 @@
   /** kirim perubahan ke extension host (ditulis ke dokumen .http), digabung tiap 250 ms */
   function changed() {
     clearTimeout(editTimer);
-    editTimer = setTimeout(() => post({ type: 'edit', req, index: activeBlock }), 250);
+    editTimer = setTimeout(() => { editTimer = undefined; post({ type: 'edit', req, index: activeBlock }); }, 250);
     counts();
     syncMirrors();
     askSnippet();

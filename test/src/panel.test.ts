@@ -520,7 +520,7 @@ test('review R41: file multi-request di panel: tab request + Send All (hanya bil
   assert.match(js, /post\(\{ type: allRunning \? 'cancelAll' : 'sendAll' \}\)/);
   assert.match(host, /m\.type === 'pickBlock' && typeof m\.index === 'number'/);
   assert.match(host, /else if \(m\.type === 'sendAll'\) await sendAll\(doc\)/);
-  assert.match(host, /replaceBlock\(doc\.getText\(\), typeof m\.index === 'number' \? m\.index : active, m\.req\)/, 'edit memakai blok asal edit (tab bisa pindah dari host)');
+  assert.match(host, /replaceBlock\(doc\.getText\(\), typeof m\.index === 'number' \? m\.index : active, req\)/, 'edit memakai blok asal edit (tab bisa pindah dari host)');
   assert.match(js, /post\(\{ type: 'edit', req, index: activeBlock \}\)/);
 });
 
@@ -992,4 +992,14 @@ test('Actual Request: body JSON / XML berwarna (segmen jx-*), tipe lain teks pol
 test('review: double-click di body tidak menggambar teks seleksi textarea di atas lapisan mirror', () => {
   const html = readFileSync(join(__dirname, '..', '..', '..', 'media', 'webview', 'panel.html'), 'utf8');
   assert.match(html, /\.vwrap\.tokd > \.mirrored::selection \{[^}]*color: transparent;/);
+});
+
+test('review: + Add request tidak menyalin request lama (tulis dokumen berurutan, pick dari teks sendiri, tanpa edit ganda)', () => {
+  const root = join(__dirname, '..', '..', '..');
+  const js = readFileSync(join(root, 'media', 'webview', 'panel.js'), 'utf8');
+  const host = readFileSync(join(root, 'src', 'httpEditor.ts'), 'utf8');
+  assert.match(js, /editTimer = setTimeout\(\(\) => \{ editTimer = undefined; post\(\{ type: 'edit', req, index: activeBlock \}\); \}, 250\);/, 'timer yang sudah jalan tidak dikirim ulang oleh flush()');
+  assert.match(host, /m\.type === 'edit' && isRequest\(m\.req\)\) await serial\(/);
+  assert.match(host, /m\.type === 'addBlock'\) await serial\(async \(\) => \{\s*const text = appendBlock\(doc\.getText\(\)\);/);
+  assert.match(host, /picker\.pick\(splitBlocks\(text\)\.length - 1\);/);
 });

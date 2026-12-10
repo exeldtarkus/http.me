@@ -825,6 +825,13 @@ function resolve(doc: vscode.TextDocument, panel: vscode.WebviewPanel): void {
   panel.webview.options = { enableScripts: true };
   panel.webview.html = webviewPage('panel', { cspSource: panel.webview.cspSource, nonce: randomBytes(16).toString('base64') });
   let written: string | undefined; // teks terakhir yang ditulis dari panel: echo-nya tidak dikirim balik
+  // tulis dokumen dari panel satu per satu: edit yang dihitung saat file masih 1 request tidak boleh menimpa blok yang baru ditambah
+  let writes: Promise<unknown> = Promise.resolve();
+  const serial = (fn: () => Promise<void>): Promise<void> => {
+    const p = writes.then(fn);
+    writes = p.then(undefined, () => undefined); // error sudah dicatat pemanggil (reportError di handler pesan); antrean tetap jalan
+    return p;
+  };
   let cookieTimer: ReturnType<typeof setTimeout> | undefined;
   // file multi-request: panel mengedit / mengirim blok aktif (tab request); file 1 request = key uri seperti biasa
   let active = pendingBlock.get(doc.uri.toString()) ?? 0;
@@ -884,17 +891,21 @@ function resolve(doc: vscode.TextDocument, panel: vscode.WebviewPanel): void {
         else if (m.type === 'showSecret' && typeof m.env === 'string' && typeof m.key === 'string') await vscode.commands.executeCommand('httpme.showSecret', m.env, m.key);
         else if (m.type === 'addVariant' && typeof m.env === 'string' && typeof m.key === 'string') await vscode.commands.executeCommand('httpme.addVariant', m.env, m.key);
         else if (m.type === 'useVariant' && typeof m.env === 'string' && typeof m.key === 'string' && typeof m.value === 'string') await vscode.commands.executeCommand('httpme.useVariant', m.env, m.key, m.value);
-        else if (m.type === 'edit' && isRequest(m.req)) {
-          written = blockCount() > 1 ? replaceBlock(doc.getText(), typeof m.index === 'number' ? m.index : active, m.req) : serializeRequest(m.req);
+        else if (m.type === 'edit' && isRequest(m.req)) await serial(async () => {
+          const req = m.req as ParsedRequest;
+          written = blockCount() > 1 ? replaceBlock(doc.getText(), typeof m.index === 'number' ? m.index : active, req) : serializeRequest(req);
           await writeDocument(doc, written);
-        } else if (m.type === 'send') await sendRequest(doc, activeKey(), isRequest(m.req) ? m.req : activeReq());
+        });
+        else if (m.type === 'send') await sendRequest(doc, activeKey(), isRequest(m.req) ? m.req : activeReq());
         else if (m.type === 'pickBlock' && typeof m.index === 'number') {
           picker.pick(m.index);
-        } else if (m.type === 'addBlock') {
-          written = appendBlock(doc.getText());
-          await writeDocument(doc, written);
-          picker.pick(splitBlocks(written).length - 1);
-        } else if (m.type === 'renameBlock' && typeof m.index === 'number') {
+        } else if (m.type === 'addBlock') await serial(async () => {
+          const text = appendBlock(doc.getText());
+          written = text;
+          await writeDocument(doc, text);
+          picker.pick(splitBlocks(text).length - 1);
+        });
+        else if (m.type === 'renameBlock' && typeof m.index === 'number') {
           const b = splitBlocks(doc.getText())[m.index];
           const name = b && (await vscode.window.showInputBox({ prompt: 'Request name', value: blockLabel(parseRequest(b.text)), validateInput: (v) => (v.trim() ? undefined : 'Enter a name') }));
           if (name?.trim()) { written = renameBlock(doc.getText(), m.index, name); await writeDocument(doc, written); postState(); }

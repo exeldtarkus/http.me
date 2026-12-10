@@ -10,6 +10,7 @@ export const RELEASES: Release[] = [
       { kind: 'fixed', title: 'Double-clicking a word in the body', detail: 'Selecting text in the body editor (or the URL and header fields) no longer draws a second copy of the selected word on top of the colored text. The selection is now only highlighted in place.' },
       { kind: 'improved', title: 'Folder icons when saving a new request', detail: 'The folder list shown when you save an untitled request (Ctrl+S) now has a folder icon in front of each folder.' },
       { kind: 'improved', title: 'Request tabs also for a single request', detail: 'A .http file with only one request now shows its request tab too, with a + button right after the last tab to add another request (it replaces the + in the URL toolbar). Send All and Delete appear once the file has two or more requests.' },
+      { kind: 'fixed', title: '+ adds a new request instead of copying the current one', detail: 'Clicking + right after editing a request could save the old request into the new tab. Edits and the new request are now written one after another, and the new GET request is selected.' },
     ],
   },
   {
