@@ -6,6 +6,11 @@ export type Release = { version: string; date: string; items: ReleaseItem[] };
 /** catatan rilis halaman What's New, terbaru di atas; wajib ada entri baru tiap rilis MINOR */
 export const RELEASES: Release[] = [
   {
+    version: '1.2.9', date: '2026-12-10', items: [
+      { kind: 'fixed', title: 'Double-clicking a word in the body', detail: 'Selecting text in the body editor (or the URL and header fields) no longer draws a second copy of the selected word on top of the colored text. The selection is now only highlighted in place.' },
+    ],
+  },
+  {
     version: '1.2.8', date: '2026-12-08', items: [
       { kind: 'new', title: 'Duplicate a request from its tab', detail: 'Right-click a request tab in a .http file and choose Duplicate: an exact copy of the request is added right after it with a random name ("<name> copy xxxx") and opened. Use Rename… to give it a proper name.' },
       { kind: 'fixed', title: 'Pasting a cURL command in a .http file with several requests', detail: 'Pasting a curl command into the URL box now replaces only the selected request in the same file (its ### title and # @name stay). Before, it opened a new Untitled tab, or in an unsaved file replaced every request.' },
